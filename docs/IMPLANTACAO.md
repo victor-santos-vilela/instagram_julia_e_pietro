@@ -16,13 +16,15 @@ Os dois são idempotentes (podem rodar de novo). **Antes** de importar o workflo
 1. A conta @julia_epietro precisa ser **profissional** (Criador de conteúdo ou Empresa).
 2. A configuração escolhida no app é **API do Instagram (login unificado)**, variação **Geral**, tipo **Token de acesso do usuário do sistema**. O token fica sem expiração; trate-o como segredo.
 3. No **Meta Business Settings → Usuários → Usuários do sistema**, abra o usuário do sistema que gerou o token e confirme que ele tem acesso ao ativo Instagram **@julia_epietro**. Se não aparecer, use **Adicionar ativos → Contas do Instagram** e conceda as tarefas necessárias: **Analisar (ANALYZE)**, **Atividade da comunidade (COMMUNITY_ACTIVITY)**, **Mensagens (MESSAGES)** e **Conteúdo (CONTENT)**. O fato de a configuração do app listar “Contas do Instagram” não garante que o ativo já está atribuído ao usuário do sistema.
-4. Para a API com Login do Facebook, a conta profissional precisa estar vinculada a uma Página do Facebook. Confirme também que essa Página está acessível ao usuário do sistema. Sem isso, a busca por `/me/assigned_instagram_accounts` não retorna @julia_epietro.
+4. Para a API com Login do Facebook, a conta profissional precisa estar vinculada a uma Página do Facebook. Confirme também que essa Página está acessível ao usuário do sistema. A consulta de diagnóstico confirmou que `/me/accounts` retorna a Página conectada à conta profissional `@julia_epietro`; o workflow 42 usa o ID da conta do Instagram (`17841480765185597`), não o ID da Página.
 5. O token/configuração precisa ter as permissões apropriadas para cada recurso:
    - Perfil, publicações e comentários: `instagram_basic`, `instagram_manage_comments` e permissões de Página aplicáveis.
    - Métricas: **`instagram_manage_insights`** e `pages_read_engagement` (ou `pages_show_list`, conforme o endpoint).
    - Mensagens e webhook: `instagram_manage_messages`, `pages_manage_metadata`; para chamadas de mensagens, a documentação da Meta exige token de acesso à Página vinculada e tarefa **MESSAGING**. `pages_messaging` pode ser necessária para recursos do Messenger/Página.
    
-   **Atenção:** a lista de permissões mostrada na configuração atual não inclui `instagram_manage_insights` nem `pages_manage_metadata`. Não ative os workflows de métricas ou mensagens até conceder as permissões que faltam. Veja a documentação oficial sobre [tokens de usuário do sistema](https://developers.facebook.com/docs/business-management-apis/system-users/install-apps-and-generate-tokens/) e [permissões de mensagens](https://developers.facebook.com/docs/graph-api/reference/page/conversations/).
+   A leitura de permissões da API confirmou que `instagram_basic`, `instagram_manage_comments`, `instagram_manage_insights`, `instagram_manage_messages`, `pages_show_list`, `pages_read_engagement` e `pages_manage_metadata` estão concedidas.
+   
+   **Mensagens:** a Meta exige um **token de acesso da Página** com a tarefa `MESSAGING` para chamadas de mensagens. A credencial atual é o token de usuário do sistema; portanto, mantenha os workflows 40/41 desativados até configurar e testar uma credencial de token da Página. [Documentação oficial](https://developers.facebook.com/docs/graph-api/reference/page/conversations/).
 6. No n8n, a credencial já criada chama-se **Instagram Graph**: tipo **Header Auth**, nome do header `Authorization`, valor `Bearer <token>` (com um espaço depois de `Bearer`). O token não deve ser colocado em código, GitHub ou mensagens.
 7. Os workflows foram ajustados para usar `https://graph.facebook.com/v27.0`. Não use o endpoint de renovação `graph.instagram.com/refresh_access_token`, que pertence ao fluxo diferente de Login do Instagram.
 8. No app do Instagram: Configurações → Mensagens e respostas a stories → Ferramentas conectadas → **permitir acesso às mensagens**.
@@ -37,7 +39,7 @@ for f in 40_ig_webhook 41_ig_responder 42_ig_metricas 43_ig_links 44_ig_grupos; 
 ```bash
 python -I tools/build_painel.py && python -I tools/n8n.py import n8n/32_painel_dados.json
 ```
-Ligar: 43 (links) e 44 (grupos) logo; 42 (métricas) quando a credencial existir; 40 (webhook) e 41 (respostas) depois do passo 5.
+Status em 01/12/2026: workflow 42 (métricas) testado com sucesso e ativado; os workflows 40 (webhook) e 41 (respostas) seguem desativados até concluir a configuração de mensagens e webhook. Os workflows 43 (links) e 44 (grupos) já estão ativos.
 Testes seguros: `python -I tools/n8n.py run IGmetricas000001` (só lê) e `run IGgruposSaude001` (só lê e avisa).
 
 ## 4. Site da bio e rota /ig/
