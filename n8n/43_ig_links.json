@@ -1,0 +1,282 @@
+{
+ "id": "IGlinksBio000001",
+ "name": "[Instagram] 43 Links do site da bio (/ig/...)",
+ "nodes": [
+  {
+   "parameters": {
+    "httpMethod": "GET",
+    "path": "instagram-link",
+    "responseMode": "responseNode",
+    "options": {}
+   },
+   "id": "l0",
+   "name": "Clique no site",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    0
+   ],
+   "webhookId": "instagram-link"
+  },
+  {
+   "parameters": {
+    "jsCode": "const q = $json.query || {};\nconst partes = String(q.c || '').replace(/^\\/+/, '').split(/[/?#]/).filter(Boolean);\nconst mapa = { v: 'visita', g: 'grupo', t: 'tiktok', o: 'produto', api: 'api' };\nconst tipo = mapa[partes[0]] || 'outro';\nconst limpa = (s, n) => String(s || '').replace(/[^\\w.-]/g, '').slice(0, n);\nreturn [{ json: { tipo, alvo: limpa(partes[1], 40).toUpperCase(), visita: limpa(q.v, 32),\n  origem: limpa(q.o || q.utm_content || q.utm_source, 40) } }];"
+   },
+   "id": "l1",
+   "name": "Entender pedido",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    220,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "operation": "executeQuery",
+    "query": "with cfg as (select\n  coalesce((select valor::int from afiliados.settings where chave = 'ig_folga_grupo'), 20) folga,\n  coalesce((select valor from afiliados.settings where chave = 'categoria_geral'), 'C01') geral,\n  (select valor from afiliados.settings where chave = 'ig_tiktok_url') tiktok,\n  (select valor from afiliados.settings where chave = 'amazon_tag_instagram') tag_amz,\n  (select valor from afiliados.settings where chave = 'ml_matt_word_instagram') ml_word,\n  string_to_array(coalesce((select valor from afiliados.settings where chave = 'ig_categorias'), 'C01'), ',') cats),\ngrupo as (select g.codigo, g.invite_link from afiliados.groups g, cfg\n  where $1 = 'grupo' and g.estado = 'aberto' and g.invite_link is not null and g.membros < g.limite - cfg.folga\n    and (g.categoria_id = $2 or g.categoria_id = cfg.geral)\n  order by (g.categoria_id = $2) desc, g.criado_em limit 1),\nprod as (select p.marketplace, p.link_afiliado from afiliados.products p where $1 = 'produto' and p.id::text = $2 and p.ativo and p.link_afiliado is not null),\ndest as (select case $1 when 'grupo' then (select invite_link from grupo) when 'tiktok' then (select tiktok from cfg)\n  when 'produto' then (select link_afiliado from prod) end as d),\nins as (insert into instagram.cliques (visita, tipo, alvo, grupo_codigo, origem, destino, sem_vaga)\n  select nullif($3,''), $1, nullif($2,''), (select codigo from grupo), nullif($4,''), (select d from dest), ($1 = 'grupo' and not exists (select 1 from grupo))\n  where $1 in ('visita', 'grupo', 'tiktok', 'produto') returning 1)\nselect $1 as tipo, (select d from dest) as destino, (select marketplace from prod) as loja, (select tag_amz from cfg) as tag_amz,\n  (select ml_word from cfg) as ml_word, (select count(*) from ins) as gravou,\n  case when $1 = 'api' then (select coalesce(json_agg(json_build_object('id', c.id, 'nome', c.nome) order by array_position(cfg.cats, c.id)), '[]')\n    from afiliados.category_config c, cfg where c.id = any(cfg.cats) and exists (\n      select 1 from afiliados.groups g where g.estado = 'aberto' and g.invite_link is not null and g.membros < g.limite - cfg.folga\n        and (g.categoria_id = c.id or (c.id = cfg.geral and g.categoria_id = cfg.geral)))) end as categorias;",
+    "options": {
+     "queryReplacement": "={{ [ $json.tipo, $json.alvo, $json.visita, $json.origem ] }}"
+    }
+   },
+   "id": "l2",
+   "name": "Contar e escolher",
+   "type": "n8n-nodes-base.postgres",
+   "typeVersion": 2.5,
+   "position": [
+    440,
+    0
+   ],
+   "credentials": {
+    "postgres": {
+     "id": "VlIFi28fVFxTmr2y",
+     "name": "Postgres account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "const x = $json, e = $('Entender pedido').first().json;\nlet destino = x.destino || '';\n// Produto: troca o identificador de afiliado pelo do Instagram, para a loja separar as vendas deste canal\nif (e.tipo === 'produto' && destino) {\n  if (x.loja === 'amazon' && x.tag_amz) destino = destino.replace(/([?&]tag=)[^&#]*/, '$1' + encodeURIComponent(x.tag_amz));\n  if (x.loja === 'mercadolivre' && x.ml_word) destino = destino.replace(/([?&]matt_word=)[^&#]*/, '$1' + encodeURIComponent(x.ml_word));\n}\nif (!destino) destino = \"https://grupodeachados.tech/juliaepietro\" + (e.tipo === 'grupo' ? '?sem_vaga=1' : '');\nconst modo = e.tipo === 'api' ? 'json' : (e.tipo === 'visita' ? 'vazio' : 'redirect');\nreturn [{ json: { modo, destino, categorias: x.categorias || [] } }];"
+   },
+   "id": "l3",
+   "name": "Destino",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    660,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "leftValue": "={{ $json.modo }}",
+       "rightValue": "redirect",
+       "operator": {
+        "type": "string",
+        "operation": "equals"
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "id": "l4",
+   "name": "É redirecionamento?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    880,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "respondWith": "redirect",
+    "redirectURL": "={{ $json.destino }}",
+    "options": {
+     "responseCode": 302
+    }
+   },
+   "id": "l5",
+   "name": "Redirecionar",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    1100,
+    -100
+   ]
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "leftValue": "={{ $json.modo }}",
+       "rightValue": "json",
+       "operator": {
+        "type": "string",
+        "operation": "equals"
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "id": "l6",
+   "name": "É a lista?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1100,
+    100
+   ]
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ { categorias: $json.categorias } }}",
+    "options": {
+     "responseCode": 200,
+     "responseHeaders": {
+      "entries": [
+       {
+        "name": "Cache-Control",
+        "value": "no-store"
+       }
+      ]
+     }
+    }
+   },
+   "id": "l7",
+   "name": "Lista de categorias",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    1320,
+    40
+   ]
+  },
+  {
+   "parameters": {
+    "respondWith": "noData",
+    "options": {
+     "responseCode": 204
+    }
+   },
+   "id": "l8",
+   "name": "Visita anotada",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    1320,
+    200
+   ]
+  }
+ ],
+ "connections": {
+  "Clique no site": {
+   "main": [
+    [
+     {
+      "node": "Entender pedido",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Entender pedido": {
+   "main": [
+    [
+     {
+      "node": "Contar e escolher",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Contar e escolher": {
+   "main": [
+    [
+     {
+      "node": "Destino",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Destino": {
+   "main": [
+    [
+     {
+      "node": "É redirecionamento?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "É redirecionamento?": {
+   "main": [
+    [
+     {
+      "node": "Redirecionar",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "É a lista?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "É a lista?": {
+   "main": [
+    [
+     {
+      "node": "Lista de categorias",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Visita anotada",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "errorWorkflow": "AFsupervisor0001",
+  "timezone": "America/Sao_Paulo",
+  "saveDataSuccessExecution": "none"
+ },
+ "active": false,
+ "pinData": {}
+}

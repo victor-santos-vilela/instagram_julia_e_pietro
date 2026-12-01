@@ -1,0 +1,4 @@
+segredos/
+__pycache__/
+*.pyc
+.env

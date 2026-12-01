@@ -1,0 +1,201 @@
+{
+ "id": "IGgruposSaude001",
+ "name": "[Instagram] 44 Grupos - membros por hora e falta de vaga",
+ "nodes": [
+  {
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "hours",
+       "hoursInterval": 1
+      }
+     ]
+    }
+   },
+   "id": "g0",
+   "name": "A cada hora",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    0
+   ]
+  },
+  {
+   "parameters": {},
+   "id": "g0b",
+   "name": "Teste manual",
+   "type": "n8n-nodes-base.manualTrigger",
+   "typeVersion": 1,
+   "position": [
+    0,
+    160
+   ]
+  },
+  {
+   "parameters": {
+    "operation": "executeQuery",
+    "query": "insert into afiliados.group_membros_hist (group_codigo, membros)\nselect codigo, membros from afiliados.groups where estado in ('criado', 'aberto', 'cheio') and membros > 0\non conflict do nothing;",
+    "options": {}
+   },
+   "id": "g1",
+   "name": "Foto dos membros",
+   "type": "n8n-nodes-base.postgres",
+   "typeVersion": 2.5,
+   "position": [
+    220,
+    0
+   ],
+   "credentials": {
+    "postgres": {
+     "id": "VlIFi28fVFxTmr2y",
+     "name": "Postgres account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "operation": "executeQuery",
+    "query": "with cfg as (select coalesce((select valor::int from afiliados.settings where chave = 'ig_folga_grupo'), 20) folga,\n  coalesce((select valor from afiliados.settings where chave = 'categoria_geral'), 'C01') geral,\n  string_to_array(coalesce((select valor from afiliados.settings where chave = 'ig_categorias'), 'C01'), ',') cats,\n  nullif((select valor from afiliados.settings where chave = 'ig_alerta_grupos_em'), '')::timestamptz ultimo),\ncat as (select c.id, c.nome,\n   (select count(*) from afiliados.groups g where g.categoria_id = c.id and g.estado = 'aberto' and g.invite_link is not null and g.membros < g.limite - cfg.folga) com_vaga,\n   (select max(round(100.0 * g.membros / nullif(g.limite, 0))) from afiliados.groups g where g.categoria_id = c.id and g.estado = 'aberto') ocupacao\n  from afiliados.category_config c, cfg where c.id = any(cfg.cats)),\nfalta as (select string_agg(id || ' ' || nome, ', ') l from cat where com_vaga = 0),\nquase as (select string_agg(id || ' (' || ocupacao || '%)', ', ') l from cat where com_vaga = 1 and ocupacao >= 85),\nsemvaga as (select count(*) n from instagram.cliques where tipo = 'grupo' and sem_vaga and ts > now() - interval '1 hour'),\navisar as (select ((select l from falta) is not null or (select l from quase) is not null or (select n from semvaga) > 0)\n  and coalesce((select ultimo from cfg) < now() - interval '6 hours', true) v),\nmarca as (update afiliados.settings set valor = now()::text where chave = 'ig_alerta_grupos_em' and (select v from avisar) returning 1)\nselect (select v from avisar) avisar, (select l from falta) falta, (select l from quase) quase, (select n from semvaga) semvaga, (select count(*) from marca) marcou;",
+    "options": {}
+   },
+   "id": "g2",
+   "name": "Checar vagas",
+   "type": "n8n-nodes-base.postgres",
+   "typeVersion": 2.5,
+   "position": [
+    440,
+    0
+   ],
+   "credentials": {
+    "postgres": {
+     "id": "VlIFi28fVFxTmr2y",
+     "name": "Postgres account"
+    }
+   },
+   "executeOnce": true,
+   "alwaysOutputData": true
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "leftValue": "={{ $json.avisar }}",
+       "rightValue": true,
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "id": "g3",
+   "name": "Avisar?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    660,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "chatId": "2143160410",
+    "text": "=👥 Grupos de WhatsApp (link da bio do Instagram)\n{{ $json.falta ? '❌ Sem grupo aberto com vaga: ' + $json.falta + '. Quem clica nessas categorias está indo para o grupo geral.\\n' : '' }}{{ $json.quase ? '⚠️ Último grupo quase cheio: ' + $json.quase + '. Bom criar o próximo grupo agora.\\n' : '' }}{{ Number($json.semvaga) > 0 ? '🚫 ' + $json.semvaga + ' clique(s) na última hora sem NENHUM grupo com vaga (a pessoa voltou para o site).' : '' }}",
+    "additionalFields": {
+     "appendAttribution": false
+    }
+   },
+   "id": "g4",
+   "name": "Avisar Victor",
+   "type": "n8n-nodes-base.telegram",
+   "typeVersion": 1.2,
+   "position": [
+    880,
+    -60
+   ],
+   "credentials": {
+    "telegramApi": {
+     "id": "rJKgLkz4c5eEeTjR",
+     "name": "Telegram account"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "A cada hora": {
+   "main": [
+    [
+     {
+      "node": "Foto dos membros",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Teste manual": {
+   "main": [
+    [
+     {
+      "node": "Foto dos membros",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Foto dos membros": {
+   "main": [
+    [
+     {
+      "node": "Checar vagas",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Checar vagas": {
+   "main": [
+    [
+     {
+      "node": "Avisar?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Avisar?": {
+   "main": [
+    [
+     {
+      "node": "Avisar Victor",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "errorWorkflow": "AFsupervisor0001",
+  "timezone": "America/Sao_Paulo",
+  "saveDataSuccessExecution": "none"
+ },
+ "active": false,
+ "pinData": {}
+}

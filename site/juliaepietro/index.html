@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Julia &amp; Pietro</title>
+<meta name="description" content="Rotina, achadinhos e os grupos de ofertas da Julia e do Pietro.">
+<meta name="theme-color" content="#14161f">
+<meta property="og:title" content="Julia &amp; Pietro | Rotina e Achadinhos">
+<meta property="og:description" content="Escolha o grupo de ofertas da sua categoria e veja nossos vídeos no TikTok.">
+<meta property="og:image" content="https://grupodeachados.tech/juliaepietro/foto.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9D%A4%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<style>
+:root{--fundo:#fbf6f1;--cartao:#ffffff;--texto:#2a2530;--apagado:#6f6876;--linha:#ece3da;--destaque:#e8505b;--destaque-txt:#fff;--verde:#1f9d55;--sombra:0 1px 2px rgba(40,20,10,.06),0 6px 18px rgba(40,20,10,.06)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--fundo:#14161f;--cartao:#1d202c;--texto:#ece9f2;--apagado:#a19caf;--linha:#2b2f3e;--sombra:none}}
+:root[data-theme=dark]{--fundo:#14161f;--cartao:#1d202c;--texto:#ece9f2;--apagado:#a19caf;--linha:#2b2f3e;--sombra:none}
+*{box-sizing:border-box;margin:0}
+body{background:var(--fundo);color:var(--texto);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:480px;margin:0 auto;padding:28px 16px 40px}
+header{text-align:center}
+.foto{width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid var(--cartao);box-shadow:var(--sombra);background:var(--linha)}
+h1{font-size:22px;margin-top:12px;letter-spacing:-.01em}
+.sub{color:var(--apagado);margin-top:4px;font-size:15px}
+.aviso{margin:18px 0 0;padding:12px 14px;border-radius:12px;background:#fff3cd;color:#5c4400;font-size:14px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--apagado);margin:28px 4px 10px}
+.lista{display:grid;gap:10px}
+a.botao{display:flex;align-items:center;gap:12px;padding:14px 16px;min-height:56px;border-radius:14px;background:var(--cartao);color:var(--texto);
+  text-decoration:none;font-weight:600;box-shadow:var(--sombra);border:1px solid var(--linha);transition:transform .08s ease}
+a.botao:active{transform:scale(.98)}
+a.botao .ic{font-size:22px;width:28px;text-align:center;flex:none}
+a.botao small{display:block;font-weight:400;color:var(--apagado);font-size:13px}
+a.botao .seta{margin-left:auto;color:var(--apagado)}
+a.botao.principal{background:var(--destaque);color:var(--destaque-txt);border-color:transparent}
+a.botao.principal small,a.botao.principal .seta{color:rgba(255,255,255,.85)}
+.carregando{color:var(--apagado);font-size:14px;padding:6px 4px}
+footer{margin-top:32px;text-align:center;color:var(--apagado);font-size:12.5px;line-height:1.6}
+footer a{color:inherit}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img class="foto" src="foto.jpg" alt="Julia e Pietro" width="96" height="96" onerror="this.style.visibility='hidden'">
+    <h1>Julia &amp; Pietro</h1>
+    <p class="sub">Rotina, resenhas e achadinhos que valem a pena</p>
+  </header>
+
+  <p class="aviso" id="aviso-vaga" hidden>Esse grupo encheu agora há pouco. Escolha outra categoria aqui embaixo ou volte daqui a pouco.</p>
+
+  <h2>Grupos de ofertas no WhatsApp</h2>
+  <div class="lista" id="grupos">
+    <a class="botao principal" data-link="/ig/g/C01" href="/ig/g/C01"><span class="ic">🛍️</span><span>Achadinhos e cupons do dia<small>Grupo geral, só admins postam</small></span><span class="seta">›</span></a>
+  </div>
+
+  <h2>Nossos vídeos</h2>
+  <div class="lista">
+    <a class="botao" data-link="/ig/t" href="/ig/t"><span class="ic">🎬</span><span>Vitrine no TikTok Shop<small>Os achadinhos em vídeo</small></span><span class="seta">›</span></a>
+  </div>
+
+  <footer>
+    Julia e Pietro são personagens criados com IA. A página é administrada por uma equipe.<br>
+    Alguns links são de afiliado: se você comprar por eles, a gente pode ganhar uma comissão, sem custo extra para você.<br>
+    Os grupos têm mensagens temporárias de 7 dias.
+  </footer>
+</main>
+<script>
+(function () {
+  var ICONES = { C01: '🛍️', C02: '🎁', C03: '🏠', C04: '🍳', C05: '🔧', C06: '📱', C07: '💻', C08: '🎮', C09: '👗', C10: '👔', C11: '💄', C12: '🧸', C13: '🐶', C14: '🏃', C15: '📚', C16: '🚗', C17: '✈️', C18: '🎓' };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var visita = '';
+  try { visita = sessionStorage.getItem('jp_v') || ''; } catch (e) {}
+  if (!visita) { visita = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); try { sessionStorage.setItem('jp_v', visita); } catch (e) {} }
+  var params = new URLSearchParams(location.search);
+  var origem = (params.get('o') || params.get('utm_content') || params.get('utm_source') || 'bio').replace(/[^\w.-]/g, '').slice(0, 40);
+  if (params.get('sem_vaga')) document.getElementById('aviso-vaga').hidden = false;
+  var sufixo = '?v=' + encodeURIComponent(visita) + '&o=' + encodeURIComponent(origem);
+  function marcarLinks() {
+    document.querySelectorAll('a[data-link]').forEach(function (a) { a.href = a.dataset.link + sufixo; });
+  }
+  marcarLinks();
+  // conta a visita (uma vez por sessão do navegador)
+  var jaContou = false;
+  try { jaContou = sessionStorage.getItem('jp_contou') === '1'; } catch (e) {}
+  if (!jaContou) {
+    fetch('/ig/v' + sufixo, { cache: 'no-store', keepalive: true }).catch(function () {});
+    try { sessionStorage.setItem('jp_contou', '1'); } catch (e) {}
+  }
+  // categorias com grupo aberto e vaga agora
+  fetch('/ig/api', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
+    var cats = (d && d.categorias) || [];
+    if (!cats.length) return;
+    document.getElementById('grupos').innerHTML = cats.map(function (c, i) {
+      return '<a class="botao' + (i === 0 ? ' principal' : '') + '" data-link="/ig/g/' + esc(c.id) + '" href="/ig/g/' + esc(c.id) + '"><span class="ic">' + (ICONES[c.id] || '🛍️') +
+        '</span><span>' + esc(c.nome) + '<small>' + (c.id === 'C01' ? 'Grupo geral, só admins postam' : 'Só ofertas dessa categoria') + '</small></span><span class="seta">›</span></a>';
+    }).join('');
+    marcarLinks();
+  }).catch(function () {});
+})();
+</script>
+</body>
+</html>

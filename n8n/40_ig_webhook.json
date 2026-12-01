@@ -1,0 +1,238 @@
+{
+ "id": "IGwebhookMeta001",
+ "name": "[Instagram] 40 Webhook da Meta (comentários e DMs)",
+ "nodes": [
+  {
+   "parameters": {
+    "httpMethod": "GET",
+    "path": "instagram-meta",
+    "responseMode": "responseNode",
+    "options": {}
+   },
+   "id": "a0",
+   "name": "Verificação da Meta",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    0
+   ],
+   "webhookId": "instagram-meta-get"
+  },
+  {
+   "parameters": {
+    "operation": "executeQuery",
+    "query": "select case when $1 <> '' and $1 = (select valor from afiliados.settings where chave = 'ig_verify_token')\n  and $2 = 'subscribe' then $3 end as challenge;",
+    "options": {
+     "queryReplacement": "={{ [ $json.query['hub.verify_token'] || '', $json.query['hub.mode'] || '', $json.query['hub.challenge'] || '' ] }}"
+    }
+   },
+   "id": "a1",
+   "name": "Conferir token",
+   "type": "n8n-nodes-base.postgres",
+   "typeVersion": 2.5,
+   "position": [
+    220,
+    0
+   ],
+   "credentials": {
+    "postgres": {
+     "id": "VlIFi28fVFxTmr2y",
+     "name": "Postgres account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "leftValue": "={{ !!$json.challenge }}",
+       "rightValue": true,
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "id": "a2",
+   "name": "Token certo?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    440,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "respondWith": "text",
+    "responseBody": "={{ $json.challenge }}",
+    "options": {
+     "responseCode": 200
+    }
+   },
+   "id": "a3",
+   "name": "Devolver challenge",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    660,
+    -80
+   ]
+  },
+  {
+   "parameters": {
+    "respondWith": "text",
+    "responseBody": "forbidden",
+    "options": {
+     "responseCode": 403
+    }
+   },
+   "id": "a4",
+   "name": "Recusar",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    660,
+    80
+   ]
+  },
+  {
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "instagram-meta",
+    "responseMode": "onReceived",
+    "options": {}
+   },
+   "id": "b0",
+   "name": "Evento da Meta",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    300
+   ],
+   "webhookId": "instagram-meta-post"
+  },
+  {
+   "parameters": {
+    "jsCode": "// Formato da Meta: { object: 'instagram', entry: [ { id: <id da conta>, changes: [...], messaging: [...] } ] }\nconst b = $json.body || {};\nconst out = [];\nfor (const e of (b.entry || [])) {\n  const conta = String(e.id || '');\n  for (const ch of (e.changes || [])) {\n    if (ch.field !== 'comments' && ch.field !== 'live_comments') continue;\n    const v = ch.value || {};\n    const autor = String(v.from?.id || '');\n    if (!v.id || !autor || autor === conta) continue;            // ignora as próprias respostas da conta\n    out.push({ json: { id: String(v.id), tipo: 'comentario', media_id: String(v.media?.id || ''), parent_id: String(v.parent_id || ''),\n      autor_id: autor, autor_user: String(v.from?.username || ''), texto: String(v.text || '').slice(0, 2000) } });\n  }\n  for (const m of (e.messaging || [])) {\n    const msg = m.message;\n    if (!msg || msg.is_echo || msg.is_deleted || !msg.mid) continue;   // eco = mensagem enviada pela própria conta\n    const autor = String(m.sender?.id || '');\n    if (!autor || autor === conta) continue;\n    let texto = String(msg.text || '');\n    if (!texto && (msg.attachments || []).length) texto = '[anexo: ' + msg.attachments.map(a => a.type).join(', ') + ']';\n    if (msg.reply_to?.story) texto = '[resposta a story] ' + texto;\n    out.push({ json: { id: String(msg.mid), tipo: 'dm', media_id: '', parent_id: '', autor_id: autor, autor_user: '', texto: texto.slice(0, 2000) } });\n  }\n}\nreturn out;"
+   },
+   "id": "b1",
+   "name": "Separar comentários e DMs",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    220,
+    300
+   ]
+  },
+  {
+   "parameters": {
+    "operation": "executeQuery",
+    "query": "insert into instagram.interacoes (id, tipo, media_id, parent_id, autor_id, autor_user, texto)\nvalues ($1, $2, nullif($3,''), nullif($4,''), $5, nullif($6,''), $7) on conflict (id) do nothing;",
+    "options": {
+     "queryReplacement": "={{ [ $json.id, $json.tipo, $json.media_id, $json.parent_id, $json.autor_id, $json.autor_user, $json.texto ] }}"
+    }
+   },
+   "id": "b2",
+   "name": "Guardar",
+   "type": "n8n-nodes-base.postgres",
+   "typeVersion": 2.5,
+   "position": [
+    440,
+    300
+   ],
+   "credentials": {
+    "postgres": {
+     "id": "VlIFi28fVFxTmr2y",
+     "name": "Postgres account"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Verificação da Meta": {
+   "main": [
+    [
+     {
+      "node": "Conferir token",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Conferir token": {
+   "main": [
+    [
+     {
+      "node": "Token certo?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Token certo?": {
+   "main": [
+    [
+     {
+      "node": "Devolver challenge",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Recusar",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Evento da Meta": {
+   "main": [
+    [
+     {
+      "node": "Separar comentários e DMs",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Separar comentários e DMs": {
+   "main": [
+    [
+     {
+      "node": "Guardar",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "errorWorkflow": "AFsupervisor0001",
+  "timezone": "America/Sao_Paulo",
+  "saveDataSuccessExecution": "none",
+  "saveManualExecutions": false
+ },
+ "active": false,
+ "pinData": {}
+}

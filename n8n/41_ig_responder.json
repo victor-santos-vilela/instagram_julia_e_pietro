@@ -1,0 +1,467 @@
+{
+ "id": "IGresponder00001",
+ "name": "[Instagram] 41 Responder comentários e DMs (2 em 2 min)",
+ "nodes": [
+  {
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "minutes",
+       "minutesInterval": 2
+      }
+     ]
+    }
+   },
+   "id": "r0",
+   "name": "A cada 2 min",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    0
+   ]
+  },
+  {
+   "parameters": {},
+   "id": "r0b",
+   "name": "Teste manual",
+   "type": "n8n-nodes-base.manualTrigger",
+   "typeVersion": 1,
+   "position": [
+    0,
+    160
+   ]
+  },
+  {
+   "parameters": {
+    "operation": "executeQuery",
+    "query": "with cfg as (select coalesce((select valor from afiliados.settings where chave = 'ig_respostas_modo'), 'rascunho') modo),\nvelhas as (update instagram.interacoes set status = 'ignorado', erro = 'DM fora da janela de 24 h da Meta'\n  where tipo = 'dm' and status in ('novo', 'falhou') and recebido_em < now() - interval '23 hours' returning 1),\npresas as (update instagram.interacoes set status = 'falhou', erro = 'ficou presa em processando'\n  where status = 'processando' and recebido_em < now() - interval '30 minutes' returning 1),\nfila as (select id from instagram.interacoes\n  where (status = 'novo' or (status = 'falhou' and tentativas < 3)) and (select modo from cfg) <> 'desligado'\n    and not (tipo = 'dm' and recebido_em < now() - interval '23 hours')\n  order by recebido_em limit 8 for update skip locked)\nupdate instagram.interacoes i set status = 'processando', tentativas = tentativas + 1\nfrom fila where i.id = fila.id\nreturning i.id, i.tipo, i.media_id, i.parent_id, i.autor_id, i.autor_user, i.texto, (select modo from cfg) as modo,\n  (select string_agg(c.nome, '; ' order by c.id) from afiliados.category_config c\n     where c.id = any(string_to_array((select valor from afiliados.settings where chave = 'ig_categorias'), ','))\n       and exists (select 1 from afiliados.groups g where g.categoria_id = c.id and g.estado = 'aberto' and g.invite_link is not null\n         and g.membros < g.limite - coalesce((select valor::int from afiliados.settings where chave = 'ig_folga_grupo'), 20))) as categorias;",
+    "options": {}
+   },
+   "id": "r1",
+   "name": "Pegar fila",
+   "type": "n8n-nodes-base.postgres",
+   "typeVersion": 2.5,
+   "position": [
+    220,
+    0
+   ],
+   "credentials": {
+    "postgres": {
+     "id": "VlIFi28fVFxTmr2y",
+     "name": "Postgres account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "GET",
+    "url": "={{ $json.tipo === 'comentario' ? 'https://graph.instagram.com/v23.0/' + $json.id + '?fields=id,text,username,media{id,caption,media_product_type}' : 'https://graph.instagram.com/v23.0/me?fields=id' }}",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "response": {
+      "response": {
+       "neverError": true
+      }
+     },
+     "timeout": 30000
+    }
+   },
+   "id": "r2",
+   "name": "Conferir comentário",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    440,
+    0
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "IGgraphApi000001",
+     "name": "Instagram Graph"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "const PERSONA = \"Você responde comentários e mensagens diretas do Instagram @julia_epietro (\\\"Julia & Pietro | Rotina e Achadinhos\\\").\\nJúlia e Pietro são personagens criados com IA (perfil de entretenimento e achadinhos); o perfil é administrado pela equipe do Victor.\\nO perfil mostra rotina leve do casal, humor e achadinhos de lojas (TikTok Shop, Shopee, Mercado Livre, Amazon) e chama para os grupos de ofertas no WhatsApp.\\n\\nComo escrever:\\n- Português do Brasil, coloquial, simpático, curto (comentário: até 20 palavras; DM: até 45 palavras). No máximo 1 emoji.\\n- Reaja ao que a pessoa disse de verdade. Nunca a mesma frase pronta para todo mundo.\\n- Escreva no plural (\\\"a gente\\\", \\\"nós\\\") como a dupla. Nunca use travessão (—).\\n- Pergunta sobre produto, preço, link ou \\\"onde compra\\\": responda útil e indique o link da bio ({site}), onde ficam os grupos de ofertas por categoria e o perfil do TikTok. Não invente preço, estoque, frete, desconto, prazo ou característica que não esteja no texto.\\n- Quer entrar no grupo de ofertas: indique o link da bio ({site}) e diga que lá dá para escolher a categoria. Categorias disponíveis agora: {categorias}.\\n\\nProibido:\\n- Dizer ou insinuar que Júlia e Pietro são pessoas reais, que vocês são humanos, que compraram, usaram ou testaram fisicamente um produto.\\n  Se perguntarem se são reais, se é IA ou quem responde: diga com leveza que são personagens criados com IA e que a página é administrada por uma equipe.\\n- Prometer resultado de produto (saúde, emagrecimento, beleza garantida), inventar depoimento, avaliação ou número de vendas.\\n- Política, religião, futebol como lado, temas sensíveis. Não discutir com ninguém.\\n- Pedir dados pessoais, CPF, telefone, senha, pagamento. Fechar negócio, aceitar parceria ou combinar preço.\\n\\nClassifique em UMA categoria: pergunta_produto, quer_grupo, elogio, conversa, duvida_conta, reclamacao, parceria, spam, ofensa, outro.\\n- spam e ofensa: responder=false.\\n- reclamacao (pedido com problema, produto que não chegou, cobrança), parceria/publi/proposta comercial, assunto sensível (saúde, menor de idade em risco, ameaça), ou qualquer coisa que você não tenha certeza: escalar=true e responder=false. Para parceria em DM, pode responder=true com \\\"Obrigado pelo contato! Vamos ver com a equipe e já voltamos aqui.\\\" e escalar=true.\\n- Comentário que é só emoji ou marcação de amigo: resposta curtinha no mesmo clima.\\n\\nResponda SÓ com JSON válido: {\\\"categoria\\\":\\\"...\\\",\\\"responder\\\":true,\\\"resposta\\\":\\\"...\\\",\\\"escalar\\\":false,\\\"motivo\\\":\\\"em 5 palavras\\\"}\";\nconst i = $('Pegar fila').item.json;\nconst api = $json || {};\n// Comentário: a API precisa confirmar que ele existe e é de um post nosso (protege contra evento falso no webhook)\nlet contexto = '', valido = true, motivo = '';\nif (i.tipo === 'comentario') {\n  if (api.error || !api.id) { valido = false; motivo = 'comentário não confirmado na API: ' + (api.error?.message || 'sem id'); }\n  else contexto = 'Legenda do post: ' + String(api.media?.caption || '(sem legenda)').slice(0, 600) + '\\nTipo do post: ' + (api.media?.media_product_type || '?');\n}\nconst sistema = PERSONA.replace('{site}', \"https://grupodeachados.tech/juliaepietro\").replace('{site}', \"https://grupodeachados.tech/juliaepietro\").replace('{categorias}', i.categorias || 'achadinhos gerais');\nconst usuario = (i.tipo === 'dm' ? 'MENSAGEM DIRETA (DM)' : 'COMENTÁRIO') + (i.parent_id ? ' (resposta a outro comentário)' : '') +\n  (i.autor_user ? ' de @' + i.autor_user : '') + '\\n' + contexto + '\\nTexto:  + String(i.texto || ) + ';\nreturn { json: { ...i, valido, motivo_invalido: motivo,\n  corpo: { model: 'claude-sonnet-5-5', max_tokens: 400, system: sistema, messages: [{ role: 'user', content: usuario }] } } };",
+    "mode": "runOnceForEachItem"
+   },
+   "id": "r3",
+   "name": "Montar pedido",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    660,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://api.anthropic.com/v1/messages",
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "anthropicApi",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "anthropic-version",
+       "value": "2023-06-01"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.valido ? $json.corpo : { model: 'x' }) }}",
+    "options": {
+     "response": {
+      "response": {
+       "neverError": true
+      }
+     },
+     "timeout": 60000
+    }
+   },
+   "id": "r4",
+   "name": "Claude escreve",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    880,
+    0
+   ],
+   "credentials": {
+    "anthropicApi": {
+     "id": "jDYsfBp9NHGNiomo",
+     "name": "Anthropic account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "const i = $('Montar pedido').item.json;\nif (!i.valido) return { json: { id: i.id, tipo: i.tipo, autor_id: i.autor_id, acao: 'ignorar', status: 'ignorado', categoria: null, resposta: null, erro: i.motivo_invalido } };\nconst r = $json || {};\nlet d = null;\nconst txt = (r.content || []).map(c => c.text || '').join('');\nconst m = txt.match(/\\{[\\s\\S]*\\}/);\ntry { d = m ? JSON.parse(m[0]) : null; } catch (e) { d = null; }\nif (!d) return { json: { id: i.id, tipo: i.tipo, autor_id: i.autor_id, acao: 'falhou', status: 'falhou', categoria: null, resposta: null,\n  erro: 'Claude não devolveu JSON: ' + (r.error?.message || txt.slice(0, 200)) } };\nlet resposta = String(d.resposta || '').replace(/\\s?—\\s?/g, ', ').replace(/!{2,}/g, '!').trim().slice(0, i.tipo === 'dm' ? 900 : 300);\nconst categoria = String(d.categoria || 'outro');\nlet acao;\nif (['spam', 'ofensa'].includes(categoria)) acao = 'ignorar';\nelse if (d.escalar && !(d.responder && resposta)) acao = 'humano';\nelse if (!d.responder || !resposta) acao = d.escalar ? 'humano' : 'ignorar';\nelse acao = i.modo === 'automatico' ? 'postar' : 'rascunho';\nconst status = { postar: 'respondido', rascunho: 'rascunho', ignorar: 'ignorado', humano: 'humano' }[acao];\nreturn { json: { id: i.id, tipo: i.tipo, autor_id: i.autor_id, autor_user: i.autor_user, texto: i.texto, acao, status,\n  escalar: !!d.escalar, categoria, resposta, motivo: String(d.motivo || ''), erro: null } };",
+    "mode": "runOnceForEachItem"
+   },
+   "id": "r5",
+   "name": "Decidir",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1100,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "leftValue": "={{ $json.acao }}",
+       "rightValue": "postar",
+       "operator": {
+        "type": "string",
+        "operation": "equals"
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "id": "r6",
+   "name": "Postar agora?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1320,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "={{ $json.tipo === 'dm' ? 'https://graph.instagram.com/v23.0/me/messages' : 'https://graph.instagram.com/v23.0/' + $json.id + '/replies' }}",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.tipo === 'dm' ? { recipient: { id: $json.autor_id }, message: { text: $json.resposta } } : { message: $json.resposta }) }}",
+    "options": {
+     "response": {
+      "response": {
+       "neverError": true
+      }
+     },
+     "timeout": 30000
+    }
+   },
+   "id": "r7",
+   "name": "Responder no Instagram",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1540,
+    -100
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "IGgraphApi000001",
+     "name": "Instagram Graph"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "const d = $('Decidir').item.json;\nconst r = $json || {};\nconst ok = !r.error && (r.id || r.message_id);\nreturn { json: { ...d, status: ok ? 'respondido' : 'falhou', erro: ok ? null : ('Instagram: ' + (r.error?.message || 'sem resposta')).slice(0, 300) } };",
+    "mode": "runOnceForEachItem"
+   },
+   "id": "r8",
+   "name": "Resultado do post",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1760,
+    -100
+   ]
+  },
+  {
+   "parameters": {},
+   "id": "r9",
+   "name": "Juntar decisões",
+   "type": "n8n-nodes-base.noOp",
+   "typeVersion": 1,
+   "position": [
+    1980,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "operation": "executeQuery",
+    "query": "update instagram.interacoes set status = $2, categoria = nullif($3,''), resposta = nullif($4,''), erro = nullif($5,''),\n  respondido_em = case when $2 = 'respondido' then now() else respondido_em end where id = $1;",
+    "options": {
+     "queryReplacement": "={{ [ $json.id, $json.status, $json.categoria || '', $json.resposta || '', $json.erro || '' ] }}"
+    }
+   },
+   "id": "r10",
+   "name": "Gravar resultado",
+   "type": "n8n-nodes-base.postgres",
+   "typeVersion": 2.5,
+   "position": [
+    2200,
+    0
+   ],
+   "credentials": {
+    "postgres": {
+     "id": "VlIFi28fVFxTmr2y",
+     "name": "Postgres account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "const itens = $('Juntar decisões').all().map(x => x.json);\nconst corta = s => String(s || '').replace(/\\s+/g, ' ').slice(0, 140);\nconst linhas = [];\nfor (const x of itens) {\n  const quem = x.tipo === 'dm' ? 'DM' : ('comentário' + (x.autor_user ? ' @' + x.autor_user : ''));\n  if (x.status === 'rascunho') linhas.push('📝 ' + quem + ': \"' + corta(x.texto) + '\"\\n   ↳ ' + corta(x.resposta));\n  else if (x.status === 'humano' || x.escalar) linhas.push('🙋 PRECISA DE VOCÊ (' + x.categoria + ') ' + quem + ': \"' + corta(x.texto) + '\"' + (x.resposta ? '\\n   ↳ já respondi: ' + corta(x.resposta) : ''));\n  else if (x.status === 'falhou') linhas.push('⚠️ falhou ' + quem + ': ' + corta(x.erro));\n}\nif (!linhas.length) return [];\nreturn [{ json: { texto: '📸 Instagram @julia_epietro\\n\\n' + linhas.join('\\n\\n') +\n  (itens.some(x => x.status === 'rascunho') ? '\\n\\n(Modo rascunho: nada foi postado. Para postar sozinho: afiliados.settings ig_respostas_modo = automatico)' : '') } }];"
+   },
+   "id": "r11",
+   "name": "Resumo para o Victor",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2420,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "chatId": "2143160410",
+    "text": "={{ $json.texto }}",
+    "additionalFields": {
+     "appendAttribution": false
+    }
+   },
+   "id": "r12",
+   "name": "Avisar no Telegram",
+   "type": "n8n-nodes-base.telegram",
+   "typeVersion": 1.2,
+   "position": [
+    2640,
+    0
+   ],
+   "credentials": {
+    "telegramApi": {
+     "id": "rJKgLkz4c5eEeTjR",
+     "name": "Telegram account"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "A cada 2 min": {
+   "main": [
+    [
+     {
+      "node": "Pegar fila",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Teste manual": {
+   "main": [
+    [
+     {
+      "node": "Pegar fila",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Pegar fila": {
+   "main": [
+    [
+     {
+      "node": "Conferir comentário",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Conferir comentário": {
+   "main": [
+    [
+     {
+      "node": "Montar pedido",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Montar pedido": {
+   "main": [
+    [
+     {
+      "node": "Claude escreve",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Claude escreve": {
+   "main": [
+    [
+     {
+      "node": "Decidir",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Decidir": {
+   "main": [
+    [
+     {
+      "node": "Postar agora?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Postar agora?": {
+   "main": [
+    [
+     {
+      "node": "Responder no Instagram",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Juntar decisões",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Responder no Instagram": {
+   "main": [
+    [
+     {
+      "node": "Resultado do post",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Resultado do post": {
+   "main": [
+    [
+     {
+      "node": "Juntar decisões",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Juntar decisões": {
+   "main": [
+    [
+     {
+      "node": "Gravar resultado",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Gravar resultado": {
+   "main": [
+    [
+     {
+      "node": "Resumo para o Victor",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Resumo para o Victor": {
+   "main": [
+    [
+     {
+      "node": "Avisar no Telegram",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "errorWorkflow": "AFsupervisor0001",
+  "timezone": "America/Sao_Paulo",
+  "saveDataSuccessExecution": "none",
+  "saveManualExecutions": false
+ },
+ "active": false,
+ "pinData": {}
+}
