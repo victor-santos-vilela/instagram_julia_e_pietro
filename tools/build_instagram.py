@@ -277,17 +277,19 @@ if (!i.valido) return { json: { id: i.id, tipo: i.tipo, autor_id: i.autor_id, ac
 # 42 Métricas do Instagram -> painel
 # =====================================================================================
 DATAS_JS = r"""
-// Dia de Brasília: ontem e hoje (a Meta fecha o dia em horário do Pacífico, então o número de "hoje" é parcial)
+// Dia de Brasília: ontem e hoje (o dia atual é parcial)
 const agora = Date.now(), dia = 864e5, off = 3 * 36e5;
-const hoje0 = Math.floor((agora - off) / dia) * dia + off;     // 00:00 de hoje em Brasília, em ms UTC
+const hoje0 = Math.floor((agora - off) / dia) * dia + off;
 const resposta = $('Perfil').first().json;
-const contas = Array.isArray(resposta.data) ? resposta.data : [];
-const p = contas.find(x => String(x.username || '').toLowerCase() === 'julia_epietro') || contas[0] || (resposta.id ? resposta : {});
-const uid = String(p.id || p.user_id || '');
-const erroPerfil = resposta.error?.message || (!uid ? 'A API não retornou uma conta profissional do Instagram atribuída a este usuário do sistema.' : '');
+const pages = Array.isArray(resposta.data) ? resposta.data : [];
+const page = pages.find(x => String(x.instagram_business_account?.username || '').toLowerCase() === 'julia_epietro')
+  || pages.find(x => x.instagram_business_account?.id) || {};
+const perfil = page.instagram_business_account || {};
+const uid = String(perfil.id || '');
+const erroPerfil = resposta.error?.message || (!uid ? 'Nenhuma Página retornou uma conta profissional Instagram vinculada.' : '');
 return [
-  { json: { data: new Date(hoje0 - dia - off).toISOString().slice(0, 10), since: Math.floor((hoje0 - dia) / 1000), until: Math.floor(hoje0 / 1000), uid, profile_error: erroPerfil } },
-  { json: { data: new Date(hoje0 - off).toISOString().slice(0, 10), since: Math.floor(hoje0 / 1000), until: Math.floor(agora / 1000) - 60, uid, profile_error: erroPerfil } },
+  { json: { data: new Date(hoje0 - dia - off).toISOString().slice(0, 10), since: Math.floor((hoje0 - dia) / 1000), until: Math.floor(hoje0 / 1000), uid, page_id: String(page.id || ''), profile_error: erroPerfil } },
+  { json: { data: new Date(hoje0 - off).toISOString().slice(0, 10), since: Math.floor(hoje0 / 1000), until: Math.floor(agora / 1000) - 60, uid, page_id: String(page.id || ''), profile_error: erroPerfil } },
 ];
 """
 DIA_METRICAS = "reach,views,profile_views,website_clicks,accounts_engaged,total_interactions,likes,comments,shares,saves"
@@ -310,15 +312,17 @@ const valor = (r, nome) => { const x = (r?.data || []).find(z => z.name === nome
   if (x.total_value) return Number(x.total_value.value ?? 0); if (x.values?.length) return Number(x.values.at(-1).value ?? 0); return null; };
 const docs = [], erros = [];
 const respostaPerfil = $('Perfil').first().json;
-const contas = Array.isArray(respostaPerfil.data) ? respostaPerfil.data : [];
-const perfil = contas.find(x => String(x.username || '').toLowerCase() === 'julia_epietro') || contas[0] || (respostaPerfil.id ? respostaPerfil : {});
+const pages = Array.isArray(respostaPerfil.data) ? respostaPerfil.data : [];
+const page = pages.find(x => String(x.instagram_business_account?.username || '').toLowerCase() === 'julia_epietro')
+  || pages.find(x => x.instagram_business_account?.id) || {};
+const perfil = page.instagram_business_account || {};
 if (respostaPerfil.error) erros.push('perfil: ' + respostaPerfil.error.message);
-else if (!perfil.id) erros.push('perfil: nenhuma conta profissional do Instagram foi retornada pelo endpoint assigned_instagram_accounts');
+else if (!perfil.id) erros.push('perfil: nenhuma conta profissional Instagram vinculada a uma Página acessível pelo token');
 const datas = $('Dias').all().map(x => x.json);
 if (!respostaPerfil.error && perfil.id) {
   const hoje = datas[1]?.data || new Date().toISOString().slice(0, 10);
   docs.push({ colecao: 'ig_perfil', doc_id: hoje, dados: { data: hoje, usuario: perfil.username, seguidores: perfil.followers_count ?? null,
-    seguindo: perfil.follows_count ?? null, publicacoes: perfil.media_count ?? null } });
+    seguindo: perfil.follows_count ?? null, publicacoes: perfil.media_count ?? null, page_id: page.id } });
 }
 const ins = $('Insights do dia').all().map(x => x.json), seg = $('Seguidores do dia').all().map(x => x.json);
 datas.forEach((d, k) => {
@@ -362,7 +366,7 @@ MIDIA_INSIGHTS = ("={{ $json.vazio ? '" + API + "/me?fields=id' : '" + API + "/'
 w42 = wf("IGmetricas000001", "[Instagram] 42 Métricas para o painel (3 em 3 h)", [
     node("m0", "A cada 3 h", "n8n-nodes-base.scheduleTrigger", 1.2, [0, 0], {"rule": {"interval": [{"field": "hours", "hoursInterval": 3}]}}),
     node("m0b", "Teste manual", "n8n-nodes-base.manualTrigger", 1, [0, 160], {}),
-    ig_get("m1", "Perfil", [220, 0], API + "/me/assigned_instagram_accounts?fields=id,username,followers_count,follows_count,media_count&limit=10"),
+    ig_get("m1", "Perfil", [220, 0], API + "/me/accounts?fields=id,name,instagram_business_account{id,username,followers_count,follows_count,media_count},connected_instagram_account{id,username},tasks&limit=100"),
     code("m2", "Dias", [440, 0], DATAS_JS),
     ig_get("m3", "Insights do dia", [660, 0], "={{ '" + API + "/' + $json.uid + '/insights?metric=" + DIA_METRICAS + "&period=day&metric_type=total_value&since=' + $json.since + '&until=' + $json.until }}"),
     ig_get("m4", "Seguidores do dia", [880, 0], "={{ '" + API + "/' + $('Dias').item.json.uid + '/insights?metric=follows_and_unfollows&period=day&metric_type=total_value&breakdown=follow_type&since=' + $('Dias').item.json.since + '&until=' + $('Dias').item.json.until }}"),
