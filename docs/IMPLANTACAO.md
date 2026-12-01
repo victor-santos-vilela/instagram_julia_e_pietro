@@ -20,9 +20,9 @@ Os dois são idempotentes (podem rodar de novo). **Antes** de importar o workflo
 5. O token/configuração precisa ter as permissões apropriadas para cada recurso:
    - Perfil, publicações e comentários: `instagram_basic`, `instagram_manage_comments` e permissões de Página aplicáveis.
    - Métricas: **`instagram_manage_insights`** e `pages_read_engagement` (ou `pages_show_list`, conforme o endpoint).
-   - Mensagens e webhook: `instagram_manage_messages`, `pages_manage_metadata`; para chamadas de mensagens, a documentação da Meta exige token de acesso à Página vinculada e tarefa **MESSAGING**. `pages_messaging` pode ser necessária para recursos do Messenger/Página.
+   - Mensagens e webhook: `instagram_manage_messages`, `pages_manage_metadata`; para chamadas de mensagens, a Meta exige token de acesso à Página vinculada e tarefa **MESSAGING**. O workflow 41 agora solicita o token da Página em tempo de execução usando a credencial de usuário do sistema; o nó de envio usa esse token dinamicamente e os dados de execução não são salvos.
    
-   A leitura de permissões da API confirmou que `instagram_basic`, `instagram_manage_comments`, `instagram_manage_insights`, `instagram_manage_messages`, `pages_show_list`, `pages_read_engagement` e `pages_manage_metadata` estão concedidas.
+   A leitura de permissões da API confirmou que `instagram_basic`, `instagram_manage_comments`, `instagram_manage_insights`, `instagram_manage_messages`, `pages_show_list`, `pages_read_engagement` e `pages_manage_metadata` estão concedidas. A Página conectada retornou as tarefas `MANAGE`, `CREATE_CONTENT`, `MODERATE`, `MESSAGING` e `ANALYZE`.
    
    **Mensagens:** a Meta exige um **token de acesso da Página** com a tarefa `MESSAGING` para chamadas de mensagens. A credencial atual é o token de usuário do sistema; portanto, mantenha os workflows 40/41 desativados até configurar e testar uma credencial de token da Página. [Documentação oficial](https://developers.facebook.com/docs/graph-api/reference/page/conversations/).
 6. No n8n, a credencial já criada chama-se **Instagram Graph**: tipo **Header Auth**, nome do header `Authorization`, valor `Bearer <token>` (com um espaço depois de `Bearer`). O token não deve ser colocado em código, GitHub ou mensagens.
