@@ -12,15 +12,20 @@ python -I tools/sql.py "$(cat ../instagram_julia_e_pietro/db/001_instagram.sql)"
 ```
 Os dois são idempotentes (podem rodar de novo). **Antes** de importar o workflow 32 novo: a consulta do painel lê o schema `instagram` e a view `commissions_canal`; sem eles o painel inteiro dá erro.
 
-## 2. Credencial do Instagram no n8n (Victor)
-1. Conta @julia_epietro precisa ser **profissional** (Criador de conteúdo ou Empresa). Pela tela, já é de criador.
-2. https://developers.facebook.com → Criar app → caso de uso **"Gerenciar mensagens e conteúdo no Instagram"** (API do Instagram com login do Instagram).
-3. Em "Configuração da API com login do Instagram": adicionar a conta @julia_epietro e **gerar o token** com as permissões
-   `instagram_business_basic`, `instagram_business_manage_comments`, `instagram_business_manage_messages`, `instagram_business_manage_insights`.
-4. No n8n: Credentials → New → **Header Auth** → nome `Instagram Graph`, Name `Authorization`, Value `Bearer <token>`.
-   Depois de criar, abra os workflows 41/42 e confira se os nós HTTP apontam para essa credencial (o JSON traz o id `IGgraphApi000001`; se o n8n criar outro id, é só selecionar a credencial no nó).
-5. **O token de longa duração vale 60 dias.** Renovar antes de vencer (Meta: `GET https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=<token>`) e trocar na credencial. Se vencer, o Supervisor avisa ("PRECISA DE VOCÊ": token expirado).
-6. No app do Instagram: Configurações → Mensagens e respostas a stories → Ferramentas conectadas → **permitir acesso às mensagens** (sem isso as DMs não chegam pela API).
+## 2. Credencial Meta/n8n (Victor)
+1. A conta @julia_epietro precisa ser **profissional** (Criador de conteúdo ou Empresa).
+2. A configuração escolhida no app é **API do Instagram (login unificado)**, variação **Geral**, tipo **Token de acesso do usuário do sistema**. O token fica sem expiração; trate-o como segredo.
+3. No **Meta Business Settings → Usuários → Usuários do sistema**, abra o usuário do sistema que gerou o token e confirme que ele tem acesso ao ativo Instagram **@julia_epietro**. Se não aparecer, use **Adicionar ativos → Contas do Instagram** e conceda as tarefas necessárias: **Analisar (ANALYZE)**, **Atividade da comunidade (COMMUNITY_ACTIVITY)**, **Mensagens (MESSAGES)** e **Conteúdo (CONTENT)**. O fato de a configuração do app listar “Contas do Instagram” não garante que o ativo já está atribuído ao usuário do sistema.
+4. Para a API com Login do Facebook, a conta profissional precisa estar vinculada a uma Página do Facebook. Confirme também que essa Página está acessível ao usuário do sistema. Sem isso, a busca por `/me/assigned_instagram_accounts` não retorna @julia_epietro.
+5. O token/configuração precisa ter as permissões apropriadas para cada recurso:
+   - Perfil, publicações e comentários: `instagram_basic`, `instagram_manage_comments` e permissões de Página aplicáveis.
+   - Métricas: **`instagram_manage_insights`** e `pages_read_engagement` (ou `pages_show_list`, conforme o endpoint).
+   - Mensagens e webhook: `instagram_manage_messages`, `pages_manage_metadata`; para chamadas de mensagens, a documentação da Meta exige token de acesso à Página vinculada e tarefa **MESSAGING**. `pages_messaging` pode ser necessária para recursos do Messenger/Página.
+   
+   **Atenção:** a lista de permissões mostrada na configuração atual não inclui `instagram_manage_insights` nem `pages_manage_metadata`. Não ative os workflows de métricas ou mensagens até conceder as permissões que faltam. Veja a documentação oficial sobre [tokens de usuário do sistema](https://developers.facebook.com/docs/business-management-apis/system-users/install-apps-and-generate-tokens/) e [permissões de mensagens](https://developers.facebook.com/docs/graph-api/reference/page/conversations/).
+6. No n8n, a credencial já criada chama-se **Instagram Graph**: tipo **Header Auth**, nome do header `Authorization`, valor `Bearer <token>` (com um espaço depois de `Bearer`). O token não deve ser colocado em código, GitHub ou mensagens.
+7. Os workflows foram ajustados para usar `https://graph.facebook.com/v27.0`. Não use o endpoint de renovação `graph.instagram.com/refresh_access_token`, que pertence ao fluxo diferente de Login do Instagram.
+8. No app do Instagram: Configurações → Mensagens e respostas a stories → Ferramentas conectadas → **permitir acesso às mensagens**.
 
 ## 3. Workflows (n8n do VPS)
 ```bash
