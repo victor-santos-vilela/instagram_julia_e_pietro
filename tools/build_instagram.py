@@ -16,7 +16,7 @@ TG = {"telegramApi": {"id": "rJKgLkz4c5eEeTjR", "name": "Telegram account"}}
 # Credencial a criar no n8n (tipo Header Auth): nome "Instagram Graph", header Authorization = "Bearer <token de longa duração>"
 IG = {"httpHeaderAuth": {"id": "IGgraphApi000001", "name": "Instagram Graph"}}
 CHAT = "2143160410"
-API = "https://graph.instagram.com/v23.0"
+API = "https://graph.facebook.com/v27.0"
 SITE = "https://grupodeachados.tech/juliaepietro"
 SETTINGS = {"executionOrder": "v1", "errorWorkflow": "AFsupervisor0001", "timezone": "America/Sao_Paulo"}
 # Comentários e DMs têm dados de pessoas: execuções bem-sucedidas não ficam salvas no n8n
@@ -146,7 +146,8 @@ returning i.id, i.tipo, i.media_id, i.parent_id, i.autor_id, i.autor_user, i.tex
   (select string_agg(c.nome, '; ' order by c.id) from afiliados.category_config c
      where c.id = any(string_to_array((select valor from afiliados.settings where chave = 'ig_categorias'), ','))
        and exists (select 1 from afiliados.groups g where g.categoria_id = c.id and g.estado = 'aberto' and g.invite_link is not null
-         and g.membros < g.limite - coalesce((select valor::int from afiliados.settings where chave = 'ig_folga_grupo'), 20))) as categorias;"""
+         and g.membros < g.limite - coalesce((select valor::int from afiliados.settings where chave = 'ig_folga_grupo'), 20))) as categorias,
+  (select valor from afiliados.settings where chave = 'ig_user_id') as ig_user_id;"""
 
 PERSONA = """Você responde comentários e mensagens diretas do Instagram @julia_epietro ("Julia & Pietro | Rotina e Achadinhos").
 Perfil de entretenimento e achadinhos de um casal, Júlia e Pietro.
@@ -211,7 +212,7 @@ return { json: { id: i.id, tipo: i.tipo, autor_id: i.autor_id, autor_user: i.aut
   escalar: !!d.escalar, categoria, resposta, motivo: String(d.motivo || ''), erro: null } };
 """
 
-POSTAR_URL = "={{ $json.tipo === 'dm' ? '" + API + "/me/messages' : '" + API + "/' + $json.id + '/replies' }}"
+POSTAR_URL = "={{ $json.tipo === 'dm' ? '" + API + "/' + $('Pegar fila').item.json.ig_user_id + '/messages' : '" + API + "/' + $json.id + '/replies' }}"
 POSTAR_BODY = "={{ JSON.stringify($json.tipo === 'dm' ? { recipient: { id: $json.autor_id }, message: { text: $json.resposta } } : { message: $json.resposta }) }}"
 
 GRAVAR_SQL = """update instagram.interacoes set status = $2, categoria = nullif($3,''), resposta = nullif($4,''), erro = nullif($5,''),
@@ -244,7 +245,7 @@ w41 = wf("IGresponder00001", "[Instagram] 41 Responder comentários e DMs (2 em 
     node("r0b", "Teste manual", "n8n-nodes-base.manualTrigger", 1, [0, 160], {}),
     pg("r1", "Pegar fila", [220, 0], PEGAR_SQL),
     ig_get("r2", "Conferir comentário", [440, 0],
-           "={{ $json.tipo === 'comentario' ? '" + API + "/' + $json.id + '?fields=id,text,username,media{id,caption,media_product_type}' : '" + API + "/me?fields=id' }}"),
+           "={{ $json.tipo === 'comentario' ? '" + API + "/' + $json.id + '?fields=id,text,username,media{id,caption,media_product_type}' : '" + API + "/me/assigned_instagram_accounts?fields=id,username&limit=10' }}"),
     code("r3", "Montar pedido", [660, 0], MONTAR_PEDIDO_JS, each=True),
     node("r4", "Claude escreve", "n8n-nodes-base.httpRequest", 4.2, [880, 0], {"method": "POST", "url": "https://api.anthropic.com/v1/messages",
         "authentication": "predefinedCredentialType", "nodeCredentialType": "anthropicApi",
@@ -279,10 +280,14 @@ DATAS_JS = r"""
 // Dia de Brasília: ontem e hoje (a Meta fecha o dia em horário do Pacífico, então o número de "hoje" é parcial)
 const agora = Date.now(), dia = 864e5, off = 3 * 36e5;
 const hoje0 = Math.floor((agora - off) / dia) * dia + off;     // 00:00 de hoje em Brasília, em ms UTC
-const p = $('Perfil').first().json;
+const resposta = $('Perfil').first().json;
+const contas = Array.isArray(resposta.data) ? resposta.data : [];
+const p = contas.find(x => String(x.username || '').toLowerCase() === 'julia_epietro') || contas[0] || (resposta.id ? resposta : {});
+const uid = String(p.id || p.user_id || '');
+const erroPerfil = resposta.error?.message || (!uid ? 'A API não retornou uma conta profissional do Instagram atribuída a este usuário do sistema.' : '');
 return [
-  { json: { data: new Date(hoje0 - dia - off).toISOString().slice(0, 10), since: Math.floor((hoje0 - dia) / 1000), until: Math.floor(hoje0 / 1000), uid: p.user_id || p.id || 'me' } },
-  { json: { data: new Date(hoje0 - off).toISOString().slice(0, 10), since: Math.floor(hoje0 / 1000), until: Math.floor(agora / 1000) - 60, uid: p.user_id || p.id || 'me' } },
+  { json: { data: new Date(hoje0 - dia - off).toISOString().slice(0, 10), since: Math.floor((hoje0 - dia) / 1000), until: Math.floor(hoje0 / 1000), uid, profile_error: erroPerfil } },
+  { json: { data: new Date(hoje0 - off).toISOString().slice(0, 10), since: Math.floor(hoje0 / 1000), until: Math.floor(agora / 1000) - 60, uid, profile_error: erroPerfil } },
 ];
 """
 DIA_METRICAS = "reach,views,profile_views,website_clicks,accounts_engaged,total_interactions,likes,comments,shares,saves"
@@ -304,10 +309,13 @@ JUNTAR42_JS = r"""
 const valor = (r, nome) => { const x = (r?.data || []).find(z => z.name === nome); if (!x) return null;
   if (x.total_value) return Number(x.total_value.value ?? 0); if (x.values?.length) return Number(x.values.at(-1).value ?? 0); return null; };
 const docs = [], erros = [];
-const perfil = $('Perfil').first().json;
-if (perfil.error) erros.push('perfil: ' + perfil.error.message);
+const respostaPerfil = $('Perfil').first().json;
+const contas = Array.isArray(respostaPerfil.data) ? respostaPerfil.data : [];
+const perfil = contas.find(x => String(x.username || '').toLowerCase() === 'julia_epietro') || contas[0] || (respostaPerfil.id ? respostaPerfil : {});
+if (respostaPerfil.error) erros.push('perfil: ' + respostaPerfil.error.message);
+else if (!perfil.id) erros.push('perfil: nenhuma conta profissional do Instagram foi retornada pelo endpoint assigned_instagram_accounts');
 const datas = $('Dias').all().map(x => x.json);
-if (!perfil.error) {
+if (!respostaPerfil.error && perfil.id) {
   const hoje = datas[1]?.data || new Date().toISOString().slice(0, 10);
   docs.push({ colecao: 'ig_perfil', doc_id: hoje, dados: { data: hoje, usuario: perfil.username, seguidores: perfil.followers_count ?? null,
     seguindo: perfil.follows_count ?? null, publicacoes: perfil.media_count ?? null } });
@@ -341,27 +349,27 @@ sts.forEach((m, k) => {
   docs.push({ colecao: 'ig_story', doc_id: m.id, dados: { ...m, alcance: valor(r, 'reach'), views: valor(r, 'views'),
     compartilhamentos: valor(r, 'shares'), interacoes: valor(r, 'total_interactions'), cliques_link: valor(r, 'link_clicks') ?? null } });
 });
-docs.push({ colecao: 'ig_sistema', doc_id: 'leitura', dados: { lido_em: new Date().toISOString(), erros, ig_user_id: perfil.user_id || perfil.id || null } });
-return [{ json: { docs: JSON.stringify(docs), n: docs.length, uid: String(perfil.user_id || perfil.id || ''), erros } }];
+docs.push({ colecao: 'ig_sistema', doc_id: 'leitura', dados: { lido_em: new Date().toISOString(), erros, ig_user_id: perfil.id || null } });
+return [{ json: { docs: JSON.stringify(docs), n: docs.length, uid: String(perfil.id || ''), erros } }];
 """
 GRAVAR42_SQL = """with d as (insert into afiliados.painel_docs (colecao, doc_id, dados)
   select x->>'colecao', x->>'doc_id', x->'dados' from jsonb_array_elements($1::jsonb) x
   on conflict (colecao, doc_id) do update set dados = afiliados.painel_docs.dados || excluded.dados, atualizado_em = now() returning 1),
-u as (update afiliados.settings set valor = $2 where chave = 'ig_user_id' and $2 <> '' and valor <> $2 returning 1)
+u as (update afiliados.settings set valor = $2 where chave = 'ig_user_id' and valor is distinct from $2 returning 1)
 select count(*) gravados from d;"""
 MIDIA_INSIGHTS = ("={{ $json.vazio ? '" + API + "/me?fields=id' : '" + API + "/' + $json.id + '/insights?metric=' + "
                   "($json.tipo === 'REELS' ? 'reach,views,likes,comments,shares,saved,total_interactions,ig_reels_avg_watch_time' : 'reach,views,likes,comments,shares,saved,total_interactions') }}")
 w42 = wf("IGmetricas000001", "[Instagram] 42 Métricas para o painel (3 em 3 h)", [
     node("m0", "A cada 3 h", "n8n-nodes-base.scheduleTrigger", 1.2, [0, 0], {"rule": {"interval": [{"field": "hours", "hoursInterval": 3}]}}),
     node("m0b", "Teste manual", "n8n-nodes-base.manualTrigger", 1, [0, 160], {}),
-    ig_get("m1", "Perfil", [220, 0], API + "/me?fields=user_id,id,username,followers_count,follows_count,media_count"),
+    ig_get("m1", "Perfil", [220, 0], API + "/me/assigned_instagram_accounts?fields=id,username,followers_count,follows_count,media_count&limit=10"),
     code("m2", "Dias", [440, 0], DATAS_JS),
     ig_get("m3", "Insights do dia", [660, 0], "={{ '" + API + "/' + $json.uid + '/insights?metric=" + DIA_METRICAS + "&period=day&metric_type=total_value&since=' + $json.since + '&until=' + $json.until }}"),
     ig_get("m4", "Seguidores do dia", [880, 0], "={{ '" + API + "/' + $('Dias').item.json.uid + '/insights?metric=follows_and_unfollows&period=day&metric_type=total_value&breakdown=follow_type&since=' + $('Dias').item.json.since + '&until=' + $('Dias').item.json.until }}"),
-    ig_get("m5", "Listar posts e reels", [1100, 0], API + "/me/media?fields=id,caption,media_type,media_product_type,permalink,timestamp,like_count,comments_count&limit=40", executeOnce=True),
+    ig_get("m5", "Listar posts e reels", [1100, 0], "={{ '" + API + "/' + $('Dias').first().json.uid + '/media?fields=id,caption,media_type,media_product_type,permalink,timestamp,like_count,comments_count&limit=40' }}", executeOnce=True),
     code("m6", "Separar posts", [1320, 0], SEPARAR_MIDIAS_JS),
     ig_get("m7", "Insights do post", [1540, 0], MIDIA_INSIGHTS),
-    ig_get("m8", "Listar stories", [1760, 0], API + "/me/stories?fields=id,media_type,permalink,timestamp", executeOnce=True),
+    ig_get("m8", "Listar stories", [1760, 0], "={{ '" + API + "/' + $('Dias').first().json.uid + '/stories?fields=id,media_type,permalink,timestamp' }}", executeOnce=True),
     code("m9", "Separar stories", [1980, 0], SEPARAR_STORIES_JS),
     ig_get("m10", "Insights do story", [2200, 0], "={{ $json.vazio ? '" + API + "/me?fields=id' : '" + API + "/' + $json.id + '/insights?metric=reach,views,replies,shares,total_interactions' }}"),
     code("m11", "Juntar", [2420, 0], JUNTAR42_JS),
