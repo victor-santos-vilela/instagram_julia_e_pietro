@@ -20,7 +20,7 @@ API = "https://graph.facebook.com/v27.0"
 SITE = "https://grupodeachados.tech/juliaepietro"
 SETTINGS = {"executionOrder": "v1", "errorWorkflow": "AFsupervisor0001", "timezone": "America/Sao_Paulo"}
 # Comentários e DMs têm dados de pessoas: execuções bem-sucedidas não ficam salvas no n8n
-PRIVADO = {**SETTINGS, "saveDataSuccessExecution": "none", "saveManualExecutions": False}
+PRIVADO = {**SETTINGS, "saveDataSuccessExecution": "none", "saveDataErrorExecution": "none", "saveManualExecutions": False}
 
 
 def node(id, name, type, ver, pos, params, creds=None, **kw):
@@ -147,7 +147,8 @@ returning i.id, i.tipo, i.media_id, i.parent_id, i.autor_id, i.autor_user, i.tex
      where c.id = any(string_to_array((select valor from afiliados.settings where chave = 'ig_categorias'), ','))
        and exists (select 1 from afiliados.groups g where g.categoria_id = c.id and g.estado = 'aberto' and g.invite_link is not null
          and g.membros < g.limite - coalesce((select valor::int from afiliados.settings where chave = 'ig_folga_grupo'), 20))) as categorias,
-  (select valor from afiliados.settings where chave = 'ig_user_id') as ig_user_id;"""
+  (select valor from afiliados.settings where chave = 'ig_user_id') as ig_user_id,
+  (select valor from afiliados.settings where chave = 'ig_page_id') as ig_page_id;"""
 
 PERSONA = """Você responde comentários e mensagens diretas do Instagram @julia_epietro ("Julia & Pietro | Rotina e Achadinhos").
 Perfil de entretenimento e achadinhos de um casal, Júlia e Pietro.
@@ -212,8 +213,8 @@ return { json: { id: i.id, tipo: i.tipo, autor_id: i.autor_id, autor_user: i.aut
   escalar: !!d.escalar, categoria, resposta, motivo: String(d.motivo || ''), erro: null } };
 """
 
-POSTAR_URL = "={{ $json.tipo === 'dm' ? '" + API + "/' + $('Pegar fila').item.json.ig_user_id + '/messages' : '" + API + "/' + $json.id + '/replies' }}"
-POSTAR_BODY = "={{ JSON.stringify($json.tipo === 'dm' ? { recipient: { id: $json.autor_id }, message: { text: $json.resposta } } : { message: $json.resposta }) }}"
+POSTAR_URL = "={{ $('Postar agora?').item.json.tipo === 'dm' ? '" + API + "/' + $('Pegar fila').item.json.ig_page_id + '/messages' : '" + API + "/' + $('Postar agora?').item.json.id + '/replies' }}"
+POSTAR_BODY = "={{ JSON.stringify($('Postar agora?').item.json.tipo === 'dm' ? { recipient: { id: $('Postar agora?').item.json.autor_id }, message: { text: $('Postar agora?').item.json.resposta } } : { message: $('Postar agora?').item.json.resposta }) }}"
 
 GRAVAR_SQL = """update instagram.interacoes set status = $2, categoria = nullif($3,''), resposta = nullif($4,''), erro = nullif($5,''),
   respondido_em = case when $2 = 'respondido' then now() else respondido_em end where id = $1;"""
