@@ -39,7 +39,7 @@ for f in 40_ig_webhook 41_ig_responder 42_ig_metricas 43_ig_links 44_ig_grupos; 
 ```bash
 python -I tools/build_painel.py && python -I tools/n8n.py import n8n/32_painel_dados.json
 ```
-Status em 01/12/2026: workflow 42 (métricas) testado com sucesso e ativado; os workflows 40 (webhook) e 41 (respostas) seguem desativados até concluir a configuração de mensagens e webhook. Os workflows 43 (links) e 44 (grupos) já estão ativos.
+Status em 01/12/2026: workflows 40 (webhook) e 42 (métricas) ativados; workflow 42 testado com sucesso, retornando métricas e salvando os IDs da conta Instagram e da Página. O webhook 40 aguarda cadastrar/verificar o callback no painel da Meta. Workflow 41 (respostas) permanece desativado até validar o token dinâmico da Página e o recebimento de um evento de teste. Os workflows 43 (links) e 44 (grupos) já estão ativos.
 Testes seguros: `python -I tools/n8n.py run IGmetricas000001` (só lê) e `run IGgruposSaude001` (só lê e avisa).
 
 ## 4. Site da bio e rota /ig/
