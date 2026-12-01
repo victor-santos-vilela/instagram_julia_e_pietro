@@ -7,7 +7,7 @@
 - Banco: `db/001_instagram.sql` (schema `instagram`: interações e cliques do link da bio; configurações em `afiliados.settings`).
   No repo afiliados-whatsapp: `db/007_canais_e_membros.sql` (canal de cada venda por tag/sub_id, histórico de membros dos grupos).
 - Workflows gerados por `tools/build_instagram.py`: 40 webhook da Meta, 41 respostas (modo rascunho por padrão), 42 métricas, 43 links da bio, 44 vagas dos grupos.
-- Site do link da bio: `site/juliaepietro/index.html` (categorias com vaga, TikTok, aviso de IA e de afiliado).
+- Site do link da bio: `site/juliaepietro/index.html` (categorias com vaga, TikTok, aviso de link de afiliado).
 - Painel do Victor (repo afiliados-whatsapp): aba **Instagram** + parte `instagram`/`canais` na API (workflow 32) + rota `/ig/*` no Caddyfile.
 
 ## Testes feitos (01/12)
@@ -20,9 +20,9 @@
 ## Pendente do Victor
 - Criar o app na Meta, gerar o token e a credencial "Instagram Graph" no n8n; permitir acesso às mensagens no app do Instagram (`docs/IMPLANTACAO.md` §2).
 - Decidir sobre publicar o app da Meta (modo Live / App Review), se os eventos de seguidores comuns não chegarem em modo desenvolvimento.
-- Trocar a bio (incluir "criado com IA") e pôr o link `https://grupodeachados.tech/juliaepietro?o=bio`.
+- Pôr o link `https://grupodeachados.tech/juliaepietro?o=bio` na bio (o texto da bio fica como está).
 - Criar ID de rastreamento da Amazon e etiqueta do ML só do Instagram (`docs/RASTREAMENTO.md`).
-- Aprovar a semana 1 de conteúdo e as personalidades dos personagens.
+- Aprovar a semana 1 de conteúdo e as personalidades do casal.
 - Renovar o token do Instagram a cada ~50 dias.
 
 ## Próximos passos (Claude)

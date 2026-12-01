@@ -21,7 +21,7 @@ Responda sempre em português do Brasil, direto e prático. **Comece lendo `ANDA
 O n8n, o banco, o Supervisor e as ferramentas (`tools/n8n.py`, `tools/sql.py`) são os do repo **afiliados-whatsapp**: rode-as de lá, apontando para os arquivos deste repo (ex.: `python -I tools/n8n.py import ../instagram_julia_e_pietro/n8n/41_ig_responder.json`). Todo workflow deste projeto tem nome começando com `[Instagram]` e usa o Supervisor (`AFsupervisor0001`) como Error workflow.
 
 ## Regras que nunca mudam
-1. **Júlia e Pietro são personagens criados com IA** (decisão registrada em `TikTokShop/07_Metodo/DNA_de_marca.md`). Nunca afirmar nem insinuar que são pessoas reais, que compraram, usaram ou testaram fisicamente um produto. Post com imagem/vídeo realista feito por IA leva o rótulo de IA do Instagram. A resposta automática, quando perguntada, diz que são personagens de IA e que a página tem uma equipe.
+1. **Apresentação do casal e regras do Instagram sobre o perfil são decisão do Victor** (conta no CPF dele). A bio fica como ele deixou; o site e o conteúdo não levam aviso sobre como o casal é produzido. A resposta automática não fala desse assunto: pergunta sobre "vocês são reais / é IA / quem responde" vai para o Victor no Telegram. Não inventar experiência com produto (compra, uso, teste, resultado).
 2. **Nada é publicado sem "pode publicar" do Victor no chat.** Preparar, sim. Respostas automáticas começam em modo `rascunho` e só passam a `automatico` quando o Victor mandar.
 3. Claude não cria conta, não digita senha/token/código, não paga, não aceita termos nem App Review. Tokens ficam só na credencial do n8n.
 4. Sem depoimento, avaliação, número de vendas, desconto, estoque ou urgência inventados. Sem promessa de saúde/beleza/emagrecimento.

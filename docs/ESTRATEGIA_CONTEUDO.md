@@ -8,21 +8,11 @@ Reels (alcance)  →  perfil / stories (vínculo)  →  link da bio  →  grupo 
 ```
 Meta de proporção: no máximo **1 em cada 4 publicações** com produto explícito. O resto é rotina, humor e comunidade, para o perfil não virar catálogo.
 
-## Transparência (obrigatório)
-Júlia e Pietro são **personagens criados com IA** (mesma decisão do TikTok, `TikTokShop/07_Metodo/DNA_de_marca.md`). Isso não impede conteúdo de rotina: é uma **série de ficção** com personagens fixos, como uma sitcom curta. O que muda:
-- Imagem/vídeo realista feito por IA leva o rótulo **"Informações de IA"** do Instagram ao publicar.
-- Nada de "testamos", "compramos", "usamos há 1 mês" se não aconteceu. Use "esse aqui promete...", "o que chama atenção é...", "para quem serve".
-- A bio atual diz "momentos reais". Sugestão (até 150 caracteres, no lugar da atual):
-  ```
-  🤖❤️ Casal criado com IA, rotina de verdade
-  😂 Resenhas e humor a dois
-  🛍️ Achadinhos que valem a pena
-  👇 Grupos de ofertas e nossa vitrine
-  ```
-  Se o Victor preferir outra frase, manter pelo menos "criado com IA" na bio.
+## Apresentação do casal
+Bio, apresentação do casal e cumprimento das regras do Instagram sobre o perfil ficam a cargo do Victor (decisão dele em 01/12/2026). A bio atual continua como está. No conteúdo: não inventar experiência com produto (use "esse aqui promete...", "o que chama atenção é...", "para quem serve").
 
 ## Personagens (fixos em todo conteúdo)
-Usar as mesmas referências aprovadas de rosto e roupa do TikTok. Personalidades para a ficção (proposta; o Victor aprova ou corrige):
+Usar as mesmas referências aprovadas de rosto e roupa do TikTok. Personalidades (proposta; o Victor aprova ou corrige):
 - **Júlia:** organizada, caçadora de promoção, compara preço de tudo, ri das manias do Pietro.
 - **Pietro:** desastrado e preguiçoso de forma simpática, sempre "precisa" de um achadinho para resolver um problema que ele criou.
 - Dinâmica: situação de casal reconhecível → conflito leve → solução (às vezes um achadinho, às vezes só a piada).
@@ -30,7 +20,7 @@ Usar as mesmas referências aprovadas de rosto e roupa do TikTok. Personalidades
 ## Pilares e frequência
 | Pilar | Formato principal | % | Objetivo |
 |---|---|---:|---|
-| Rotina do casal (humor, POV, "casal que...") | Reels 7–15 s, carrossel de prints de conversa fictícia rotulada | 40% | Alcance e compartilhamento |
+| Rotina do casal (humor, POV, "casal que...") | Reels 7–15 s, carrossel de prints de conversa do casal | 40% | Alcance e compartilhamento |
 | Achadinho na situação (problema da rotina → produto) | Reels com produto + story com link `/ig/o/<produto>` | 25% | Clique e venda |
 | Comunidade (enquete, caixinha, "vocês também?") | Stories, carrossel | 20% | Comentário, DM, vínculo |
 | Ponte para grupo e TikTok | Story fixo + 1 post/semana explicando o grupo | 15% | Entrada no grupo e seguidor no TikTok |
