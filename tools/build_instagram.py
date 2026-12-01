@@ -365,12 +365,15 @@ sts.forEach((m, k) => {
     compartilhamentos: valor(r, 'shares'), interacoes: valor(r, 'total_interactions'), cliques_link: valor(r, 'link_clicks') ?? null } });
 });
 docs.push({ colecao: 'ig_sistema', doc_id: 'leitura', dados: { lido_em: new Date().toISOString(), erros, ig_user_id: perfil.id || null } });
-return [{ json: { docs: JSON.stringify(docs), n: docs.length, uid: String(perfil.id || ''), erros } }];
+return [{ json: { docs: JSON.stringify(docs), n: docs.length, uid: String(perfil.id || ''), page_id: String(page.id || ''), erros } }];
 """
 GRAVAR42_SQL = """with d as (insert into afiliados.painel_docs (colecao, doc_id, dados)
   select x->>'colecao', x->>'doc_id', x->'dados' from jsonb_array_elements($1::jsonb) x
   on conflict (colecao, doc_id) do update set dados = afiliados.painel_docs.dados || excluded.dados, atualizado_em = now() returning 1),
-u as (update afiliados.settings set valor = $2 where chave = 'ig_user_id' and valor is distinct from $2 returning 1)
+u as (update afiliados.settings set valor = $2 where chave = 'ig_user_id' and valor is distinct from $2 returning 1),
+p as (insert into afiliados.settings (chave, valor)
+  select 'ig_page_id', $3 where nullif($3, '') is not null
+  on conflict (chave) do update set valor = excluded.valor where afiliados.settings.valor is distinct from excluded.valor returning 1)
 select count(*) gravados from d;"""
 MIDIA_INSIGHTS = ("={{ $json.vazio ? '" + API + "/me?fields=id' : '" + API + "/' + $json.id + '/insights?metric=' + "
                   "($json.tipo === 'REELS' ? 'reach,views,likes,comments,shares,saved,total_interactions,ig_reels_avg_watch_time' : 'reach,views,likes,comments,shares,saved,total_interactions') }}")
@@ -388,7 +391,7 @@ w42 = wf("IGmetricas000001", "[Instagram] 42 Métricas para o painel (3 em 3 h)"
     code("m9", "Separar stories", [1980, 0], SEPARAR_STORIES_JS),
     ig_get("m10", "Insights do story", [2200, 0], "={{ $json.vazio ? '" + API + "/me?fields=id' : '" + API + "/' + $json.id + '/insights?metric=reach,views,replies,shares,total_interactions' }}"),
     code("m11", "Juntar", [2420, 0], JUNTAR42_JS),
-    pg("m12", "Gravar no painel", [2640, 0], GRAVAR42_SQL, "={{ [ $json.docs, $json.uid ] }}"),
+    pg("m12", "Gravar no painel", [2640, 0], GRAVAR42_SQL, "={{ [ $json.docs, $json.uid, $json.page_id ] }}"),
 ], [("A cada 3 h", "Perfil"), ("Teste manual", "Perfil"), ("Perfil", "Dias"), ("Dias", "Insights do dia"), ("Insights do dia", "Seguidores do dia"),
     ("Seguidores do dia", "Listar posts e reels"), ("Listar posts e reels", "Separar posts"), ("Separar posts", "Insights do post"),
     ("Insights do post", "Listar stories"), ("Listar stories", "Separar stories"), ("Separar stories", "Insights do story"),
