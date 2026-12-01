@@ -64,6 +64,14 @@ def ig_post(id, name, pos, url, body, **kw):
         "sendBody": True, "specifyBody": "json", "jsonBody": body,
         "options": {"response": {"response": {"neverError": True}}, "timeout": 30000}}, IG, **kw)
 
+def ig_post_page(id, name, pos, url, body, **kw):
+    """POST com token da Página recebido dinamicamente no nó anterior."""
+    return node(id, name, "n8n-nodes-base.httpRequest", 4.2, pos, {"method": "POST", "url": url,
+        "authentication": "none", "sendHeaders": True,
+        "headerParameters": {"parameters": [{"name": "Authorization", "value": "={{ 'Bearer ' + $json.access_token }}"]},
+        "sendBody": True, "specifyBody": "json", "jsonBody": body,
+        "options": {"response": {"response": {"neverError": True}}, "timeout": 30000}}, None, **kw)
+
 def se(id, name, pos, left, op="true", right=None):
     """Nó IF simples. op: true | equals (string)."""
     if op == "true":
@@ -246,7 +254,7 @@ w41 = wf("IGresponder00001", "[Instagram] 41 Responder comentários e DMs (2 em 
     node("r0b", "Teste manual", "n8n-nodes-base.manualTrigger", 1, [0, 160], {}),
     pg("r1", "Pegar fila", [220, 0], PEGAR_SQL),
     ig_get("r2", "Conferir comentário", [440, 0],
-           "={{ $json.tipo === 'comentario' ? '" + API + "/' + $json.id + '?fields=id,text,username,media{id,caption,media_product_type}' : '" + API + "/me/assigned_instagram_accounts?fields=id,username&limit=10' }}"),
+           "={{ $json.tipo === 'comentario' ? '" + API + "/' + $json.id + '?fields=id,text,username,media{id,caption,media_product_type}' : '" + API + "/' + $json.ig_user_id + '?fields=id,username' }}"),
     code("r3", "Montar pedido", [660, 0], MONTAR_PEDIDO_JS, each=True),
     node("r4", "Claude escreve", "n8n-nodes-base.httpRequest", 4.2, [880, 0], {"method": "POST", "url": "https://api.anthropic.com/v1/messages",
         "authentication": "predefinedCredentialType", "nodeCredentialType": "anthropicApi",
@@ -258,7 +266,9 @@ const i = $('Montar pedido').item.json;
 if (!i.valido) return { json: { id: i.id, tipo: i.tipo, autor_id: i.autor_id, acao: 'ignorar', status: 'ignorado', categoria: null, resposta: null, erro: i.motivo_invalido } };
 """ + DECIDIR_JS.strip().split("\n", 1)[1], each=True),
     se("r6", "Postar agora?", [1320, 0], "={{ $json.acao }}", "equals", "postar"),
-    ig_post("r7", "Responder no Instagram", [1540, -100], POSTAR_URL, POSTAR_BODY),
+    ig_get("r6b", "Token da Página", [1540, -300],
+            "={{ '" + API + "/' + $('Pegar fila').item.json.ig_page_id + '?fields=access_token' }}"),
+    ig_post_page("r7", "Responder no Instagram", [1760, -100], POSTAR_URL, POSTAR_BODY),
     code("r8", "Resultado do post", [1760, -100], RESULTADO_POST_JS, each=True),
     node("r9", "Juntar decisões", "n8n-nodes-base.noOp", 1, [1980, 0], {}),
     pg("r10", "Gravar resultado", [2200, 0], GRAVAR_SQL,
@@ -267,7 +277,7 @@ if (!i.valido) return { json: { id: i.id, tipo: i.tipo, autor_id: i.autor_id, ac
     tg("r12", "Avisar no Telegram", [2640, 0], "={{ $json.texto }}"),
 ], [("A cada 2 min", "Pegar fila"), ("Teste manual", "Pegar fila"), ("Pegar fila", "Conferir comentário"), ("Conferir comentário", "Montar pedido"),
     ("Montar pedido", "Claude escreve"), ("Claude escreve", "Decidir"), ("Decidir", "Postar agora?"),
-    ("Postar agora?", "Responder no Instagram", 0), ("Postar agora?", "Juntar decisões", 1),
+    ("Postar agora?", "Token da Página", 0), ("Token da Página", "Responder no Instagram"), ("Postar agora?", "Juntar decisões", 1),
     ("Responder no Instagram", "Resultado do post"), ("Resultado do post", "Juntar decisões"),
     ("Juntar decisões", "Gravar resultado"), ("Gravar resultado", "Resumo para o Victor"), ("Resumo para o Victor", "Avisar no Telegram")], PRIVADO)
 # O nó "Claude escreve" com corpo inválido ({model:'x'}) só acontece quando o comentário não foi confirmado: a API devolve erro e "Decidir" ignora.
