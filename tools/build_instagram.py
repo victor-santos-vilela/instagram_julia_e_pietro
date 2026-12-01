@@ -13,8 +13,8 @@ import json, os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PG = {"postgres": {"id": "VlIFi28fVFxTmr2y", "name": "Postgres account"}}
 TG = {"telegramApi": {"id": "rJKgLkz4c5eEeTjR", "name": "Telegram account"}}
-# Credencial a criar no n8n (tipo Header Auth): nome "Instagram Graph", header Authorization = "Bearer <token de longa duração>"
-IG = {"httpHeaderAuth": {"id": "IGgraphApi000001", "name": "Instagram Graph"}}
+# Credencial existente no n8n: tipo Header Auth, header Authorization = "Bearer <token do usuário do sistema>"
+IG = {"httpHeaderAuth": {"id": "noKzYHcNi0WOVfoA", "name": "Instagram Graph"}}
 CHAT = "2143160410"
 API = "https://graph.facebook.com/v27.0"
 SITE = "https://grupodeachados.tech/juliaepietro"
