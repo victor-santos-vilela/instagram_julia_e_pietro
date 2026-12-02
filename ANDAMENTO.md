@@ -1,8 +1,15 @@
 # Andamento (atualizar ao fim de cada etapa)
 
-Última atualização: 01/12/2026
+Última atualização: 02/12/2026
 
-## Feito (no GitHub, ainda NÃO implantado no VPS)
+## No ar (conferido pela internet em 02/12/2026)
+- PR afiliados-whatsapp#2 juntado ao main pelo Victor e implantado no VPS.
+- https://grupodeachados.tech/juliaepietro: idêntico a `site/juliaepietro/index.html` do GitHub. Falta a `foto.jpg` (404; a página funciona sem ela).
+- https://grupodeachados.tech/ig/api responde; hoje só a C01 tem grupo aberto com vaga.
+- Painel (https://grupodeachados.tech/painel): igual ao `main` do afiliados-whatsapp, com a aba Instagram.
+- Webhook da Meta (workflow 40) responde: token errado recebe 403, como esperado.
+
+## Feito
 - Estrutura do repo, `CLAUDE.md`, estratégia de conteúdo, plano da semana 1 (rascunho), guia de implantação e de rastreamento.
 - Banco: `db/001_instagram.sql` (schema `instagram`: interações e cliques do link da bio; configurações em `afiliados.settings`).
   No repo afiliados-whatsapp: `db/007_canais_e_membros.sql` (canal de cada venda por tag/sub_id, histórico de membros dos grupos).
@@ -26,6 +33,5 @@
 - Renovar o token do Instagram a cada ~50 dias.
 
 ## Próximos passos (Claude)
-1. Implantar no VPS quando houver acesso (SQL → workflows → Caddy → site), conferindo pela URL real.
-2. Depois do 1º lote de rascunhos de resposta, ajustar o prompt com as correções do Victor.
-3. Semana 2 de conteúdo com base nos números do painel.
+1. Depois do 1º lote de rascunhos de resposta, ajustar o prompt com as correções do Victor.
+2. Semana 2 de conteúdo com base nos números do painel.
