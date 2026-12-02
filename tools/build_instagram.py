@@ -239,6 +239,9 @@ const itens = $('Juntar decisões').all().map(x => x.json);
 const corta = s => String(s || '').replace(/\s+/g, ' ').slice(0, 140);
 const linhas = [];
 for (const x of itens) {
+  // item vazio (sem id, texto nem autor) não é interação real: não avisa
+  if (!x.id && !x.texto && !x.autor_user) continue;
+  if (!x.texto && !x.autor_user && x.status !== 'falhou') continue;
   const quem = x.tipo === 'dm' ? 'DM' : ('comentário' + (x.autor_user ? ' @' + x.autor_user : ''));
   if (x.status === 'rascunho') linhas.push('📝 ' + quem + ': "' + corta(x.texto) + '"\n   ↳ ' + corta(x.resposta));
   else if (x.status === 'humano' || x.escalar) linhas.push('🙋 PRECISA DE VOCÊ (' + x.categoria + ') ' + quem + ': "' + corta(x.texto) + '"' + (x.resposta ? '\n   ↳ já respondi: ' + corta(x.resposta) : ''));
