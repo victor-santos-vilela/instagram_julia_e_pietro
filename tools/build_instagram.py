@@ -180,6 +180,7 @@ Classifique em UMA categoria: pergunta_produto, quer_grupo, elogio, conversa, du
 - spam e ofensa: responder=false.
 - reclamacao (pedido com problema, produto que não chegou, cobrança), parceria/publi/proposta comercial, assunto sensível (saúde, menor de idade em risco, ameaça), ou qualquer coisa que você não tenha certeza: escalar=true e responder=false. Para parceria em DM, pode responder=true com "Obrigado pelo contato! Vamos ver com a equipe e já voltamos aqui." e escalar=true.
 - Comentário que é só emoji ou marcação de amigo: resposta curtinha no mesmo clima.
+- Cumprimento ("oi", "olá", "tudo bem?") ou papo simples, em DM ou comentário: categoria conversa, responder=true, escalar=false. Responda no mesmo clima, puxe assunto e, em DM, conte em poucas palavras que no link da bio ({site}) ficam os grupos de ofertas.
 
 Responda SÓ com JSON válido: {"categoria":"...","responder":true,"resposta":"...","escalar":false,"motivo":"em 5 palavras"}"""
 
@@ -193,9 +194,9 @@ if (i.tipo === 'comentario') {
   if (api.error || !api.id) { valido = false; motivo = 'comentário não confirmado na API: ' + (api.error?.message || 'sem id'); }
   else contexto = 'Legenda do post: ' + String(api.media?.caption || '(sem legenda)').slice(0, 600) + '\nTipo do post: ' + (api.media?.media_product_type || '?');
 }
-const sistema = PERSONA.replace('{site}', %s).replace('{site}', %s).replace('{categorias}', i.categorias || 'achadinhos gerais');
+const sistema = PERSONA.replaceAll('{site}', %s).replace('{site}', %s).replace('{categorias}', i.categorias || 'achadinhos gerais');
 const usuario = (i.tipo === 'dm' ? 'MENSAGEM DIRETA (DM)' : 'COMENTÁRIO') + (i.parent_id ? ' (resposta a outro comentário)' : '') +
-  (i.autor_user ? ' de @' + i.autor_user : '') + '\n' + contexto + '\nTexto: """' + String(i.texto || '') + '"""';
+  (i.autor_user ? ' de @' + i.autor_user : '') + '\n' + contexto + '\nTexto: «' + String(i.texto || '') + '»';
 return { json: { ...i, valido, motivo_invalido: motivo,
   corpo: { model: 'claude-sonnet-5-5', max_tokens: 400, system: sistema, messages: [{ role: 'user', content: usuario }] } } };
 """ % (json.dumps(PERSONA, ensure_ascii=False), json.dumps(SITE), json.dumps(SITE)))
@@ -218,7 +219,7 @@ else if (!d.responder || !resposta) acao = d.escalar ? 'humano' : 'ignorar';
 else acao = i.modo === 'automatico' ? 'postar' : 'rascunho';
 const status = { postar: 'respondido', rascunho: 'rascunho', ignorar: 'ignorado', humano: 'humano' }[acao];
 return { json: { id: i.id, tipo: i.tipo, autor_id: i.autor_id, autor_user: i.autor_user, texto: i.texto, acao, status,
-  escalar: !!d.escalar, categoria, resposta, motivo: String(d.motivo || ''), erro: null } };
+  escalar: !!d.escalar, categoria, resposta, motivo: String(d.motivo || ''), erro: acao === 'humano' ? ('motivo: ' + String(d.motivo || '?')).slice(0, 200) : null } };
 """
 
 POSTAR_URL = "={{ $('Postar agora?').item.json.tipo === 'dm' ? '" + API + "/' + $('Pegar fila').item.json.ig_page_id + '/messages' : '" + API + "/' + $('Postar agora?').item.json.id + '/replies' }}"
