@@ -35,3 +35,11 @@
 ## Próximos passos (Claude)
 1. Depois do 1º lote de rascunhos de resposta, ajustar o prompt com as correções do Victor.
 2. Semana 2 de conteúdo com base nos números do painel.
+
+## 02/12/2026 — webhook, primeiro post e workflow 45
+- App da Meta JULIAEPIETROINST (1030414570134399) está **Não publicado**. Publicar exige verificação da empresa da BM 2, e o Victor não tem CNPJ. Nesse modo a Meta só entrega ao webhook (40) eventos de contas com papel no app.
+- Página 648788334979167 inscrita no app com `feed`. O campo `messages` exige `pages_messaging` (recusado). "Permitir acesso a mensagens" fica só no app do celular (Configurações → Mensagens e respostas a stories → Controles de mensagens → Ferramentas conectadas).
+- Primeiro post publicado pela API (media 18138217664502271): foto `casal_canonico.png` do TikTokShop, servida em `https://grupodeachados.tech/juliaepietro/foto.jpg` (resolve também o 404 da foto do site da bio).
+- Novo **45 `IGcomentApi00001`** (ativo): a cada 2 min lê pela API os comentários dos 10 posts mais recentes (últimos 2 dias) e põe na fila do 41; o id do comentário evita duplicar o que o webhook já gravou. Funciona com o app não publicado.
+- Primeiro comentário real chegou (webhook, 16:28 UTC) e o 41 gerou o rascunho no Telegram. `ig_respostas_modo` continua `rascunho`.
+- DMs de quem não tem papel no app continuam sem chegar até publicar o app.

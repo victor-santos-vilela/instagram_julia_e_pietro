@@ -1,0 +1,158 @@
+{
+ "id": "IGcomentApi00001",
+ "name": "[Instagram] 45 Buscar comentários pela API (2 em 2 min)",
+ "nodes": [
+  {
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "minutes",
+       "minutesInterval": 2
+      }
+     ]
+    }
+   },
+   "id": "k0",
+   "name": "A cada 2 min",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    0
+   ]
+  },
+  {
+   "parameters": {},
+   "id": "k1",
+   "name": "Teste manual",
+   "type": "n8n-nodes-base.manualTrigger",
+   "typeVersion": 1,
+   "position": [
+    0,
+    200
+   ]
+  },
+  {
+   "parameters": {
+    "method": "GET",
+    "url": "https://graph.facebook.com/v27.0/17841480765185597/media?limit=10&fields=id,timestamp,comments.limit(50){id,timestamp,username,text,from}",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "response": {
+      "response": {
+       "neverError": true
+      }
+     },
+     "timeout": 30000
+    }
+   },
+   "id": "k2",
+   "name": "Posts e comentários",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    220,
+    100
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "noKzYHcNi0WOVfoA",
+     "name": "Instagram Graph"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "const m = $input.first().json;\nif (m.error) throw new Error('API do Instagram: ' + m.error.message);\nconst proprio = 'julia_epietro', limite = Date.now() - 2 * 86400e3;\n// literal SQL comum; '$' vira chr(36) porque o nó do Postgres trata '$<número>' como parâmetro\nconst q = s => \"'\" + String(s ?? '').replace(/'/g, \"''\").replace(/\\$/g, \"'||chr(36)||'\") + \"'\";\nconst linhas = [];\nfor (const md of (m.data || [])) for (const c of ((md.comments || {}).data || [])) {\n  if ((c.username || '') === proprio || new Date(c.timestamp).getTime() < limite) continue;\n  linhas.push(`(${q(c.id)},'comentario',${q(md.id)},null,${q((c.from || {}).id || '')},${q(c.username)},${q(c.text)},${q(c.timestamp)}::timestamptz)`);\n}\nconst sql = linhas.length\n  ? 'insert into instagram.interacoes (id, tipo, media_id, parent_id, autor_id, autor_user, texto, recebido_em) values '\n    + linhas.join(',') + ' on conflict (id) do nothing returning id'\n  : 'select 1 where false';\nreturn [{ json: { sql, candidatos: linhas.length } }];"
+   },
+   "id": "k3",
+   "name": "Montar inserção",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    440,
+    100
+   ]
+  },
+  {
+   "parameters": {
+    "operation": "executeQuery",
+    "query": "={{ $json.sql }}",
+    "options": {}
+   },
+   "id": "k4",
+   "name": "Pôr na fila do 41",
+   "type": "n8n-nodes-base.postgres",
+   "typeVersion": 2.5,
+   "position": [
+    660,
+    100
+   ],
+   "credentials": {
+    "postgres": {
+     "id": "VlIFi28fVFxTmr2y",
+     "name": "Postgres account"
+    }
+   },
+   "alwaysOutputData": true
+  }
+ ],
+ "connections": {
+  "A cada 2 min": {
+   "main": [
+    [
+     {
+      "node": "Posts e comentários",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Teste manual": {
+   "main": [
+    [
+     {
+      "node": "Posts e comentários",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Posts e comentários": {
+   "main": [
+    [
+     {
+      "node": "Montar inserção",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Montar inserção": {
+   "main": [
+    [
+     {
+      "node": "Pôr na fila do 41",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "errorWorkflow": "AFsupervisor0001",
+  "timezone": "America/Sao_Paulo",
+  "saveDataSuccessExecution": "none",
+  "saveDataErrorExecution": "none",
+  "saveManualExecutions": false
+ },
+ "active": false,
+ "pinData": {}
+}

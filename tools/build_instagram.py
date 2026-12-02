@@ -505,6 +505,38 @@ w44 = wf("IGgruposSaude001", "[Instagram] 44 Grupos - membros por hora e falta d
 
 
 os.makedirs(os.path.join(ROOT, "n8n"), exist_ok=True)
-for nome, data in [("40_ig_webhook", w40), ("41_ig_responder", w41), ("42_ig_metricas", w42), ("43_ig_links", w43), ("44_ig_grupos", w44)]:
+# 45: o app da Meta está "Não publicado" (publicar exige verificação de empresa/CNPJ, que o Victor não tem).
+# Nesse modo a Meta não entrega ao webhook (40) comentários de quem não tem papel no app. A API, porém, lê os
+# comentários dos posts da própria conta. Este workflow busca os comentários recentes e os põe na fila do 41.
+# O id do comentário é a chave: o que o webhook já gravou não duplica.
+COMENT_JS = r"""
+const m = $input.first().json;
+if (m.error) throw new Error('API do Instagram: ' + m.error.message);
+const proprio = 'julia_epietro', limite = Date.now() - 2 * 86400e3;
+// literal SQL comum; '$' vira chr(36) porque o nó do Postgres trata '$<número>' como parâmetro
+const q = s => "'" + String(s ?? '').replace(/'/g, "''").replace(/\$/g, "'||chr(36)||'") + "'";
+const linhas = [];
+for (const md of (m.data || [])) for (const c of ((md.comments || {}).data || [])) {
+  if ((c.username || '') === proprio || new Date(c.timestamp).getTime() < limite) continue;
+  linhas.push(`(${q(c.id)},'comentario',${q(md.id)},null,${q((c.from || {}).id || '')},${q(c.username)},${q(c.text)},${q(c.timestamp)}::timestamptz)`);
+}
+const sql = linhas.length
+  ? 'insert into instagram.interacoes (id, tipo, media_id, parent_id, autor_id, autor_user, texto, recebido_em) values '
+    + linhas.join(',') + ' on conflict (id) do nothing returning id'
+  : 'select 1 where false';
+return [{ json: { sql, candidatos: linhas.length } }];
+"""
+w45 = wf("IGcomentApi00001", "[Instagram] 45 Buscar comentários pela API (2 em 2 min)", [
+    node("k0", "A cada 2 min", "n8n-nodes-base.scheduleTrigger", 1.2, [0, 0], {"rule": {"interval": [{"field": "minutes", "minutesInterval": 2}]}}),
+    node("k1", "Teste manual", "n8n-nodes-base.manualTrigger", 1, [0, 200], {}),
+    ig_get("k2", "Posts e comentários", [220, 100],
+           "https://graph.facebook.com/v27.0/17841480765185597/media?limit=10&fields=id,timestamp,comments.limit(50){id,timestamp,username,text,from}"),
+    code("k3", "Montar inserção", [440, 100], COMENT_JS),
+    pg("k4", "Pôr na fila do 41", [660, 100], "={{ $json.sql }}", alwaysOutputData=True),
+], [("A cada 2 min", "Posts e comentários"), ("Teste manual", "Posts e comentários"),
+    ("Posts e comentários", "Montar inserção"), ("Montar inserção", "Pôr na fila do 41")], settings=PRIVADO)
+
+
+for nome, data in [("40_ig_webhook", w40), ("41_ig_responder", w41), ("42_ig_metricas", w42), ("43_ig_links", w43), ("44_ig_grupos", w44), ("45_ig_comentarios_api", w45)]:
     json.dump(data, open(os.path.join(ROOT, "n8n", nome + ".json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 print("ok")
