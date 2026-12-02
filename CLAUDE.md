@@ -31,6 +31,7 @@ O n8n, o banco, o Supervisor e as ferramentas (`tools/n8n.py`, `tools/sql.py`) s
 
 ## Links do site da bio (todos passam pelo workflow 43 e são contados)
 - `/ig/g/<categoria>` → grupo **aberto** da categoria com vaga (membros < limite − `ig_folga_grupo`); senão o grupo geral C01 com vaga; senão volta ao site com aviso e o workflow 44 avisa o Victor no Telegram.
+- `/ig/l/<slug>` → landing page do grupo (`grupodeachados.tech/<slug>?utm_campaign=instagram`). **O botão Achadinhos (C01) do site usa `/ig/l/achadinhos`** (decisão do Victor, 02/12/2026); a landing leva ao grupo aberto e o clique de entrar fica marcado como campanha `instagram`.
 - `/ig/t` → perfil do TikTok (`ig_tiktok_url` em `afiliados.settings`; trocar quando o @ mudar).
 - `/ig/o/<id do produto>` → link de afiliado do produto com a tag/etiqueta do Instagram (para a loja separar as vendas do canal). Use em sticker de link nos stories.
 - Parâmetro `?o=` diz a origem (bio, story, reel...). Ex.: link da bio = `https://grupodeachados.tech/juliaepietro?o=bio`.

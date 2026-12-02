@@ -36,7 +36,7 @@
   {
    "parameters": {
     "operation": "executeQuery",
-    "query": "with cfg as (select coalesce((select valor from afiliados.settings where chave = 'ig_respostas_modo'), 'rascunho') modo),\nvelhas as (update instagram.interacoes set status = 'ignorado', erro = 'DM fora da janela de 24 h da Meta'\n  where tipo = 'dm' and status in ('novo', 'falhou') and recebido_em < now() - interval '23 hours' returning 1),\npresas as (update instagram.interacoes set status = 'falhou', erro = 'ficou presa em processando'\n  where status = 'processando' and recebido_em < now() - interval '30 minutes' returning 1),\nfila as (select id from instagram.interacoes\n  where (status = 'novo' or (status = 'falhou' and tentativas < 3)) and (select modo from cfg) <> 'desligado'\n    and not (tipo = 'dm' and recebido_em < now() - interval '23 hours')\n  order by recebido_em limit 8 for update skip locked)\nupdate instagram.interacoes i set status = 'processando', tentativas = tentativas + 1\nfrom fila where i.id = fila.id\nreturning i.id, i.tipo, i.media_id, i.parent_id, i.autor_id, i.autor_user, i.texto, (select modo from cfg) as modo,\n  (select string_agg(c.nome, '; ' order by c.id) from afiliados.category_config c\n     where c.id = any(string_to_array((select valor from afiliados.settings where chave = 'ig_categorias'), ','))\n       and exists (select 1 from afiliados.groups g where g.categoria_id = c.id and g.estado = 'aberto' and g.invite_link is not null\n         and g.membros < g.limite - coalesce((select valor::int from afiliados.settings where chave = 'ig_folga_grupo'), 20))) as categorias;",
+    "query": "with cfg as (select coalesce((select valor from afiliados.settings where chave = 'ig_respostas_modo'), 'rascunho') modo),\nvelhas as (update instagram.interacoes set status = 'ignorado', erro = 'DM fora da janela de 24 h da Meta'\n  where tipo = 'dm' and status in ('novo', 'falhou') and recebido_em < now() - interval '23 hours' returning 1),\npresas as (update instagram.interacoes set status = 'falhou', erro = 'ficou presa em processando'\n  where status = 'processando' and recebido_em < now() - interval '30 minutes' returning 1),\nfila as (select id from instagram.interacoes\n  where (status = 'novo' or (status = 'falhou' and tentativas < 3)) and (select modo from cfg) <> 'desligado'\n    and not (tipo = 'dm' and recebido_em < now() - interval '23 hours')\n  order by recebido_em limit 8 for update skip locked)\nupdate instagram.interacoes i set status = 'processando', tentativas = tentativas + 1\nfrom fila where i.id = fila.id\nreturning i.id, i.tipo, i.media_id, i.parent_id, i.autor_id, i.autor_user, i.texto, (select modo from cfg) as modo,\n  (select string_agg(c.nome, '; ' order by c.id) from afiliados.category_config c\n     where c.id = any(string_to_array((select valor from afiliados.settings where chave = 'ig_categorias'), ','))\n       and exists (select 1 from afiliados.groups g where g.categoria_id = c.id and g.estado = 'aberto' and g.invite_link is not null\n         and g.membros < g.limite - coalesce((select valor::int from afiliados.settings where chave = 'ig_folga_grupo'), 20))) as categorias,\n  (select valor from afiliados.settings where chave = 'ig_user_id') as ig_user_id,\n  (select valor from afiliados.settings where chave = 'ig_page_id') as ig_page_id;",
     "options": {}
    },
    "id": "r1",
@@ -57,7 +57,7 @@
   {
    "parameters": {
     "method": "GET",
-    "url": "={{ $json.tipo === 'comentario' ? 'https://graph.instagram.com/v23.0/' + $json.id + '?fields=id,text,username,media{id,caption,media_product_type}' : 'https://graph.instagram.com/v23.0/me?fields=id' }}",
+    "url": "={{ $json.tipo === 'comentario' ? 'https://graph.facebook.com/v27.0/' + $json.id + '?fields=id,text,username,media{id,caption,media_product_type}' : 'https://graph.facebook.com/v27.0/' + $json.ig_user_id + '?fields=id,username' }}",
     "authentication": "genericCredentialType",
     "genericAuthType": "httpHeaderAuth",
     "options": {
@@ -79,7 +79,7 @@
    ],
    "credentials": {
     "httpHeaderAuth": {
-     "id": "IGgraphApi000001",
+     "id": "noKzYHcNi0WOVfoA",
      "name": "Instagram Graph"
     }
    }
@@ -187,13 +187,51 @@
   },
   {
    "parameters": {
-    "method": "POST",
-    "url": "={{ $json.tipo === 'dm' ? 'https://graph.instagram.com/v23.0/me/messages' : 'https://graph.instagram.com/v23.0/' + $json.id + '/replies' }}",
+    "method": "GET",
+    "url": "={{ 'https://graph.facebook.com/v27.0/' + $('Pegar fila').item.json.ig_page_id + '?fields=access_token' }}",
     "authentication": "genericCredentialType",
     "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "response": {
+      "response": {
+       "neverError": true
+      }
+     },
+     "timeout": 30000
+    }
+   },
+   "id": "r6b",
+   "name": "Token da Página",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1540,
+    -300
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "noKzYHcNi0WOVfoA",
+     "name": "Instagram Graph"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "={{ $('Postar agora?').item.json.tipo === 'dm' ? 'https://graph.facebook.com/v27.0/' + $('Pegar fila').item.json.ig_page_id + '/messages' : 'https://graph.facebook.com/v27.0/' + $('Postar agora?').item.json.id + '/replies' }}",
+    "authentication": "none",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Authorization",
+       "value": "={{ 'Bearer ' + $json.access_token }}"
+      }
+     ]
+    },
     "sendBody": true,
     "specifyBody": "json",
-    "jsonBody": "={{ JSON.stringify($json.tipo === 'dm' ? { recipient: { id: $json.autor_id }, message: { text: $json.resposta } } : { message: $json.resposta }) }}",
+    "jsonBody": "={{ JSON.stringify($('Postar agora?').item.json.tipo === 'dm' ? { recipient: { id: $('Postar agora?').item.json.autor_id }, message: { text: $('Postar agora?').item.json.resposta } } : { message: $('Postar agora?').item.json.resposta }) }}",
     "options": {
      "response": {
       "response": {
@@ -208,15 +246,9 @@
    "type": "n8n-nodes-base.httpRequest",
    "typeVersion": 4.2,
    "position": [
-    1540,
+    1760,
     -100
-   ],
-   "credentials": {
-    "httpHeaderAuth": {
-     "id": "IGgraphApi000001",
-     "name": "Instagram Graph"
-    }
-   }
+   ]
   },
   {
    "parameters": {
@@ -385,7 +417,7 @@
    "main": [
     [
      {
-      "node": "Responder no Instagram",
+      "node": "Token da Página",
       "type": "main",
       "index": 0
      }
@@ -393,6 +425,17 @@
     [
      {
       "node": "Juntar decisões",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Token da Página": {
+   "main": [
+    [
+     {
+      "node": "Responder no Instagram",
       "type": "main",
       "index": 0
      }
@@ -460,6 +503,7 @@
   "errorWorkflow": "AFsupervisor0001",
   "timezone": "America/Sao_Paulo",
   "saveDataSuccessExecution": "none",
+  "saveDataErrorExecution": "none",
   "saveManualExecutions": false
  },
  "active": false,

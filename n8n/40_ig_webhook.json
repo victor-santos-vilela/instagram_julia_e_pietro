@@ -231,6 +231,7 @@
   "errorWorkflow": "AFsupervisor0001",
   "timezone": "America/Sao_Paulo",
   "saveDataSuccessExecution": "none",
+  "saveDataErrorExecution": "none",
   "saveManualExecutions": false
  },
  "active": false,

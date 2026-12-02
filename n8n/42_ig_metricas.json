@@ -36,7 +36,7 @@
   {
    "parameters": {
     "method": "GET",
-    "url": "https://graph.instagram.com/v23.0/me?fields=user_id,id,username,followers_count,follows_count,media_count",
+    "url": "https://graph.facebook.com/v27.0/me/accounts?fields=id,name,instagram_business_account{id,username,followers_count,follows_count,media_count},connected_instagram_account{id,username},tasks&limit=100",
     "authentication": "genericCredentialType",
     "genericAuthType": "httpHeaderAuth",
     "options": {
@@ -58,14 +58,14 @@
    ],
    "credentials": {
     "httpHeaderAuth": {
-     "id": "IGgraphApi000001",
+     "id": "noKzYHcNi0WOVfoA",
      "name": "Instagram Graph"
     }
    }
   },
   {
    "parameters": {
-    "jsCode": "// Dia de Brasília: ontem e hoje (a Meta fecha o dia em horário do Pacífico, então o número de \"hoje\" é parcial)\nconst agora = Date.now(), dia = 864e5, off = 3 * 36e5;\nconst hoje0 = Math.floor((agora - off) / dia) * dia + off;     // 00:00 de hoje em Brasília, em ms UTC\nconst p = $('Perfil').first().json;\nreturn [\n  { json: { data: new Date(hoje0 - dia - off).toISOString().slice(0, 10), since: Math.floor((hoje0 - dia) / 1000), until: Math.floor(hoje0 / 1000), uid: p.user_id || p.id || 'me' } },\n  { json: { data: new Date(hoje0 - off).toISOString().slice(0, 10), since: Math.floor(hoje0 / 1000), until: Math.floor(agora / 1000) - 60, uid: p.user_id || p.id || 'me' } },\n];"
+    "jsCode": "// Dia de Brasília: ontem e hoje (o dia atual é parcial)\nconst agora = Date.now(), dia = 864e5, off = 3 * 36e5;\nconst hoje0 = Math.floor((agora - off) / dia) * dia + off;\nconst resposta = $('Perfil').first().json;\nconst pages = Array.isArray(resposta.data) ? resposta.data : [];\nconst page = pages.find(x => String(x.instagram_business_account?.username || '').toLowerCase() === 'julia_epietro')\n  || pages.find(x => x.instagram_business_account?.id) || {};\nconst perfil = page.instagram_business_account || {};\nconst uid = String(perfil.id || '');\nconst erroPerfil = resposta.error?.message || (!uid ? 'Nenhuma Página retornou uma conta profissional Instagram vinculada.' : '');\nreturn [\n  { json: { data: new Date(hoje0 - dia - off).toISOString().slice(0, 10), since: Math.floor((hoje0 - dia) / 1000), until: Math.floor(hoje0 / 1000), uid, page_id: String(page.id || ''), profile_error: erroPerfil } },\n  { json: { data: new Date(hoje0 - off).toISOString().slice(0, 10), since: Math.floor(hoje0 / 1000), until: Math.floor(agora / 1000) - 60, uid, page_id: String(page.id || ''), profile_error: erroPerfil } },\n];"
    },
    "id": "m2",
    "name": "Dias",
@@ -79,7 +79,7 @@
   {
    "parameters": {
     "method": "GET",
-    "url": "={{ 'https://graph.instagram.com/v23.0/' + $json.uid + '/insights?metric=reach,views,profile_views,website_clicks,accounts_engaged,total_interactions,likes,comments,shares,saves&period=day&metric_type=total_value&since=' + $json.since + '&until=' + $json.until }}",
+    "url": "={{ 'https://graph.facebook.com/v27.0/' + $json.uid + '/insights?metric=reach,views,profile_views,website_clicks,accounts_engaged,total_interactions,likes,comments,shares,saves&period=day&metric_type=total_value&since=' + $json.since + '&until=' + $json.until }}",
     "authentication": "genericCredentialType",
     "genericAuthType": "httpHeaderAuth",
     "options": {
@@ -101,7 +101,7 @@
    ],
    "credentials": {
     "httpHeaderAuth": {
-     "id": "IGgraphApi000001",
+     "id": "noKzYHcNi0WOVfoA",
      "name": "Instagram Graph"
     }
    }
@@ -109,7 +109,7 @@
   {
    "parameters": {
     "method": "GET",
-    "url": "={{ 'https://graph.instagram.com/v23.0/' + $('Dias').item.json.uid + '/insights?metric=follows_and_unfollows&period=day&metric_type=total_value&breakdown=follow_type&since=' + $('Dias').item.json.since + '&until=' + $('Dias').item.json.until }}",
+    "url": "={{ 'https://graph.facebook.com/v27.0/' + $('Dias').item.json.uid + '/insights?metric=follows_and_unfollows&period=day&metric_type=total_value&breakdown=follow_type&since=' + $('Dias').item.json.since + '&until=' + $('Dias').item.json.until }}",
     "authentication": "genericCredentialType",
     "genericAuthType": "httpHeaderAuth",
     "options": {
@@ -131,7 +131,7 @@
    ],
    "credentials": {
     "httpHeaderAuth": {
-     "id": "IGgraphApi000001",
+     "id": "noKzYHcNi0WOVfoA",
      "name": "Instagram Graph"
     }
    }
@@ -139,7 +139,7 @@
   {
    "parameters": {
     "method": "GET",
-    "url": "https://graph.instagram.com/v23.0/me/media?fields=id,caption,media_type,media_product_type,permalink,timestamp,like_count,comments_count&limit=40",
+    "url": "={{ 'https://graph.facebook.com/v27.0/' + $('Dias').first().json.uid + '/media?fields=id,caption,media_type,media_product_type,permalink,timestamp,like_count,comments_count&limit=40' }}",
     "authentication": "genericCredentialType",
     "genericAuthType": "httpHeaderAuth",
     "options": {
@@ -161,7 +161,7 @@
    ],
    "credentials": {
     "httpHeaderAuth": {
-     "id": "IGgraphApi000001",
+     "id": "noKzYHcNi0WOVfoA",
      "name": "Instagram Graph"
     }
    },
@@ -183,7 +183,7 @@
   {
    "parameters": {
     "method": "GET",
-    "url": "={{ $json.vazio ? 'https://graph.instagram.com/v23.0/me?fields=id' : 'https://graph.instagram.com/v23.0/' + $json.id + '/insights?metric=' + ($json.tipo === 'REELS' ? 'reach,views,likes,comments,shares,saved,total_interactions,ig_reels_avg_watch_time' : 'reach,views,likes,comments,shares,saved,total_interactions') }}",
+    "url": "={{ $json.vazio ? 'https://graph.facebook.com/v27.0/me?fields=id' : 'https://graph.facebook.com/v27.0/' + $json.id + '/insights?metric=' + ($json.tipo === 'REELS' ? 'reach,views,likes,comments,shares,saved,total_interactions,ig_reels_avg_watch_time' : 'reach,views,likes,comments,shares,saved,total_interactions') }}",
     "authentication": "genericCredentialType",
     "genericAuthType": "httpHeaderAuth",
     "options": {
@@ -205,7 +205,7 @@
    ],
    "credentials": {
     "httpHeaderAuth": {
-     "id": "IGgraphApi000001",
+     "id": "noKzYHcNi0WOVfoA",
      "name": "Instagram Graph"
     }
    }
@@ -213,7 +213,7 @@
   {
    "parameters": {
     "method": "GET",
-    "url": "https://graph.instagram.com/v23.0/me/stories?fields=id,media_type,permalink,timestamp",
+    "url": "={{ 'https://graph.facebook.com/v27.0/' + $('Dias').first().json.uid + '/stories?fields=id,media_type,permalink,timestamp' }}",
     "authentication": "genericCredentialType",
     "genericAuthType": "httpHeaderAuth",
     "options": {
@@ -235,7 +235,7 @@
    ],
    "credentials": {
     "httpHeaderAuth": {
-     "id": "IGgraphApi000001",
+     "id": "noKzYHcNi0WOVfoA",
      "name": "Instagram Graph"
     }
    },
@@ -257,7 +257,7 @@
   {
    "parameters": {
     "method": "GET",
-    "url": "={{ $json.vazio ? 'https://graph.instagram.com/v23.0/me?fields=id' : 'https://graph.instagram.com/v23.0/' + $json.id + '/insights?metric=reach,views,replies,shares,total_interactions' }}",
+    "url": "={{ $json.vazio ? 'https://graph.facebook.com/v27.0/me?fields=id' : 'https://graph.facebook.com/v27.0/' + $json.id + '/insights?metric=reach,views,replies,shares,total_interactions' }}",
     "authentication": "genericCredentialType",
     "genericAuthType": "httpHeaderAuth",
     "options": {
@@ -279,14 +279,14 @@
    ],
    "credentials": {
     "httpHeaderAuth": {
-     "id": "IGgraphApi000001",
+     "id": "noKzYHcNi0WOVfoA",
      "name": "Instagram Graph"
     }
    }
   },
   {
    "parameters": {
-    "jsCode": "const valor = (r, nome) => { const x = (r?.data || []).find(z => z.name === nome); if (!x) return null;\n  if (x.total_value) return Number(x.total_value.value ?? 0); if (x.values?.length) return Number(x.values.at(-1).value ?? 0); return null; };\nconst docs = [], erros = [];\nconst perfil = $('Perfil').first().json;\nif (perfil.error) erros.push('perfil: ' + perfil.error.message);\nconst datas = $('Dias').all().map(x => x.json);\nif (!perfil.error) {\n  const hoje = datas[1]?.data || new Date().toISOString().slice(0, 10);\n  docs.push({ colecao: 'ig_perfil', doc_id: hoje, dados: { data: hoje, usuario: perfil.username, seguidores: perfil.followers_count ?? null,\n    seguindo: perfil.follows_count ?? null, publicacoes: perfil.media_count ?? null } });\n}\nconst ins = $('Insights do dia').all().map(x => x.json), seg = $('Seguidores do dia').all().map(x => x.json);\ndatas.forEach((d, k) => {\n  const r = ins[k] || {}, s = seg[k] || {};\n  if (r.error) { erros.push('insights ' + d.data + ': ' + r.error.message); return; }\n  const fu = (s.data || []).find(z => z.name === 'follows_and_unfollows');\n  const br = fu?.total_value?.breakdowns?.[0]?.results || [];\n  const pega = t => { const x = br.find(z => (z.dimension_values || []).includes(t)); return x ? Number(x.value) : null; };\n  docs.push({ colecao: 'ig_dia', doc_id: d.data, dados: { data: d.data, parcial: k === 1,\n    alcance: valor(r, 'reach'), views: valor(r, 'views'), visitas_perfil: valor(r, 'profile_views'), cliques_link_bio: valor(r, 'website_clicks'),\n    contas_engajadas: valor(r, 'accounts_engaged'), interacoes: valor(r, 'total_interactions'), curtidas: valor(r, 'likes'),\n    comentarios: valor(r, 'comments'), compartilhamentos: valor(r, 'shares'), salvos: valor(r, 'saves'),\n    novos_seguidores: pega('FOLLOWER'), deixaram_de_seguir: pega('NON_FOLLOWER') } });\n});\nconst mids = $('Separar posts').all().map(x => x.json), mins = $('Insights do post').all().map(x => x.json);\nmids.forEach((m, k) => {\n  if (m.vazio) return;\n  const r = mins[k] || {};\n  docs.push({ colecao: 'ig_midia', doc_id: m.id, dados: { ...m, alcance: valor(r, 'reach'), views: valor(r, 'views'),\n    curtidas: valor(r, 'likes') ?? m.curtidas, comentarios: valor(r, 'comments') ?? m.comentarios, compartilhamentos: valor(r, 'shares'),\n    salvos: valor(r, 'saved'), interacoes: valor(r, 'total_interactions'), tempo_medio_reels_ms: valor(r, 'ig_reels_avg_watch_time'),\n    erro: r.error ? String(r.error.message).slice(0, 120) : null } });\n});\nconst sts = $('Separar stories').all().map(x => x.json), sins = $('Insights do story').all().map(x => x.json);\nsts.forEach((m, k) => {\n  if (m.vazio) return;\n  const r = sins[k] || {};\n  docs.push({ colecao: 'ig_story', doc_id: m.id, dados: { ...m, alcance: valor(r, 'reach'), views: valor(r, 'views'),\n    compartilhamentos: valor(r, 'shares'), interacoes: valor(r, 'total_interactions'), cliques_link: valor(r, 'link_clicks') ?? null } });\n});\ndocs.push({ colecao: 'ig_sistema', doc_id: 'leitura', dados: { lido_em: new Date().toISOString(), erros, ig_user_id: perfil.user_id || perfil.id || null } });\nreturn [{ json: { docs: JSON.stringify(docs), n: docs.length, uid: String(perfil.user_id || perfil.id || ''), erros } }];"
+    "jsCode": "const valor = (r, nome) => { const x = (r?.data || []).find(z => z.name === nome); if (!x) return null;\n  if (x.total_value) return Number(x.total_value.value ?? 0); if (x.values?.length) return Number(x.values.at(-1).value ?? 0); return null; };\nconst docs = [], erros = [];\nconst respostaPerfil = $('Perfil').first().json;\nconst pages = Array.isArray(respostaPerfil.data) ? respostaPerfil.data : [];\nconst page = pages.find(x => String(x.instagram_business_account?.username || '').toLowerCase() === 'julia_epietro')\n  || pages.find(x => x.instagram_business_account?.id) || {};\nconst perfil = page.instagram_business_account || {};\nif (respostaPerfil.error) erros.push('perfil: ' + respostaPerfil.error.message);\nelse if (!perfil.id) erros.push('perfil: nenhuma conta profissional Instagram vinculada a uma Página acessível pelo token');\nconst datas = $('Dias').all().map(x => x.json);\nif (!respostaPerfil.error && perfil.id) {\n  const hoje = datas[1]?.data || new Date().toISOString().slice(0, 10);\n  docs.push({ colecao: 'ig_perfil', doc_id: hoje, dados: { data: hoje, usuario: perfil.username, seguidores: perfil.followers_count ?? null,\n    seguindo: perfil.follows_count ?? null, publicacoes: perfil.media_count ?? null, page_id: page.id } });\n}\nconst ins = $('Insights do dia').all().map(x => x.json), seg = $('Seguidores do dia').all().map(x => x.json);\ndatas.forEach((d, k) => {\n  const r = ins[k] || {}, s = seg[k] || {};\n  if (r.error) { erros.push('insights ' + d.data + ': ' + r.error.message); return; }\n  const fu = (s.data || []).find(z => z.name === 'follows_and_unfollows');\n  const br = fu?.total_value?.breakdowns?.[0]?.results || [];\n  const pega = t => { const x = br.find(z => (z.dimension_values || []).includes(t)); return x ? Number(x.value) : null; };\n  docs.push({ colecao: 'ig_dia', doc_id: d.data, dados: { data: d.data, parcial: k === 1,\n    alcance: valor(r, 'reach'), views: valor(r, 'views'), visitas_perfil: valor(r, 'profile_views'), cliques_link_bio: valor(r, 'website_clicks'),\n    contas_engajadas: valor(r, 'accounts_engaged'), interacoes: valor(r, 'total_interactions'), curtidas: valor(r, 'likes'),\n    comentarios: valor(r, 'comments'), compartilhamentos: valor(r, 'shares'), salvos: valor(r, 'saves'),\n    novos_seguidores: pega('FOLLOWER'), deixaram_de_seguir: pega('NON_FOLLOWER') } });\n});\nconst mids = $('Separar posts').all().map(x => x.json), mins = $('Insights do post').all().map(x => x.json);\nmids.forEach((m, k) => {\n  if (m.vazio) return;\n  const r = mins[k] || {};\n  docs.push({ colecao: 'ig_midia', doc_id: m.id, dados: { ...m, alcance: valor(r, 'reach'), views: valor(r, 'views'),\n    curtidas: valor(r, 'likes') ?? m.curtidas, comentarios: valor(r, 'comments') ?? m.comentarios, compartilhamentos: valor(r, 'shares'),\n    salvos: valor(r, 'saved'), interacoes: valor(r, 'total_interactions'), tempo_medio_reels_ms: valor(r, 'ig_reels_avg_watch_time'),\n    erro: r.error ? String(r.error.message).slice(0, 120) : null } });\n});\nconst sts = $('Separar stories').all().map(x => x.json), sins = $('Insights do story').all().map(x => x.json);\nsts.forEach((m, k) => {\n  if (m.vazio) return;\n  const r = sins[k] || {};\n  docs.push({ colecao: 'ig_story', doc_id: m.id, dados: { ...m, alcance: valor(r, 'reach'), views: valor(r, 'views'),\n    compartilhamentos: valor(r, 'shares'), interacoes: valor(r, 'total_interactions'), cliques_link: valor(r, 'link_clicks') ?? null } });\n});\ndocs.push({ colecao: 'ig_sistema', doc_id: 'leitura', dados: { lido_em: new Date().toISOString(), erros, ig_user_id: perfil.id || null } });\nreturn [{ json: { docs: JSON.stringify(docs), n: docs.length, uid: String(perfil.id || ''), page_id: String(page.id || ''), erros } }];"
    },
    "id": "m11",
    "name": "Juntar",
@@ -300,9 +300,9 @@
   {
    "parameters": {
     "operation": "executeQuery",
-    "query": "with d as (insert into afiliados.painel_docs (colecao, doc_id, dados)\n  select x->>'colecao', x->>'doc_id', x->'dados' from jsonb_array_elements($1::jsonb) x\n  on conflict (colecao, doc_id) do update set dados = afiliados.painel_docs.dados || excluded.dados, atualizado_em = now() returning 1),\nu as (update afiliados.settings set valor = $2 where chave = 'ig_user_id' and $2 <> '' and valor <> $2 returning 1)\nselect count(*) gravados from d;",
+    "query": "with d as (insert into afiliados.painel_docs (colecao, doc_id, dados)\n  select x->>'colecao', x->>'doc_id', x->'dados' from jsonb_array_elements($1::jsonb) x\n  on conflict (colecao, doc_id) do update set dados = afiliados.painel_docs.dados || excluded.dados, atualizado_em = now() returning 1),\nu as (update afiliados.settings set valor = $2 where chave = 'ig_user_id' and valor is distinct from $2 returning 1),\np as (insert into afiliados.settings (chave, valor)\n  select 'ig_page_id', $3 where nullif($3, '') is not null\n  on conflict (chave) do update set valor = excluded.valor where afiliados.settings.valor is distinct from excluded.valor returning 1)\nselect count(*) gravados from d;",
     "options": {
-     "queryReplacement": "={{ [ $json.docs, $json.uid ] }}"
+     "queryReplacement": "={{ [ $json.docs, $json.uid, $json.page_id ] }}"
     }
    },
    "id": "m12",

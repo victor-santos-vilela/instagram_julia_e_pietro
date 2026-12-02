@@ -68,7 +68,7 @@ def ig_post_page(id, name, pos, url, body, **kw):
     """POST com token da Página recebido dinamicamente no nó anterior."""
     return node(id, name, "n8n-nodes-base.httpRequest", 4.2, pos, {"method": "POST", "url": url,
         "authentication": "none", "sendHeaders": True,
-        "headerParameters": {"parameters": [{"name": "Authorization", "value": "={{ 'Bearer ' + $json.access_token }}"]},
+        "headerParameters": {"parameters": [{"name": "Authorization", "value": "={{ 'Bearer ' + $json.access_token }}"}]},
         "sendBody": True, "specifyBody": "json", "jsonBody": body,
         "options": {"response": {"response": {"neverError": True}}, "timeout": 30000}}, None, **kw)
 
@@ -404,12 +404,13 @@ w42 = wf("IGmetricas000001", "[Instagram] 42 Métricas para o painel (3 em 3 h)"
 #   /ig/v?v=<visita>&o=<origem>     -> registra a visita (o site chama ao abrir); responde 204
 #   /ig/g/<categoria>?v=...         -> grupo ABERTO com vaga da categoria (senão o geral C01; senão volta ao site com aviso)
 #   /ig/t?v=...                     -> perfil do TikTok (ig_tiktok_url)
+#   /ig/l/<slug>?v=...              -> landing page do grupo (grupodeachados.tech/<slug>), marcada como vinda do Instagram
 #   /ig/o/<produto_id>?v=...        -> link de afiliado do produto, com a tag/etiqueta do Instagram quando configurada
 #   /ig/api                         -> JSON com as categorias que têm grupo com vaga (o site usa para montar os botões)
 ENTENDER_JS = r"""
 const q = $json.query || {};
 const partes = String(q.c || '').replace(/^\/+/, '').split(/[/?#]/).filter(Boolean);
-const mapa = { v: 'visita', g: 'grupo', t: 'tiktok', o: 'produto', api: 'api' };
+const mapa = { v: 'visita', g: 'grupo', t: 'tiktok', o: 'produto', l: 'landing', api: 'api' };
 const tipo = mapa[partes[0]] || 'outro';
 const limpa = (s, n) => String(s || '').replace(/[^\w.-]/g, '').slice(0, n);
 return [{ json: { tipo, alvo: limpa(partes[1], 40).toUpperCase(), visita: limpa(q.v, 32),
@@ -419,6 +420,7 @@ LINK_SQL = """with cfg as (select
   coalesce((select valor::int from afiliados.settings where chave = 'ig_folga_grupo'), 20) folga,
   coalesce((select valor from afiliados.settings where chave = 'categoria_geral'), 'C01') geral,
   (select valor from afiliados.settings where chave = 'ig_tiktok_url') tiktok,
+  coalesce((select valor from afiliados.settings where chave = 'site_base'), 'https://grupodeachados.tech') base,
   (select valor from afiliados.settings where chave = 'amazon_tag_instagram') tag_amz,
   (select valor from afiliados.settings where chave = 'ml_matt_word_instagram') ml_word,
   string_to_array(coalesce((select valor from afiliados.settings where chave = 'ig_categorias'), 'C01'), ',') cats),
@@ -428,10 +430,13 @@ grupo as (select g.codigo, g.invite_link from afiliados.groups g, cfg
   order by (g.categoria_id = $2) desc, g.criado_em limit 1),
 prod as (select p.marketplace, p.link_afiliado from afiliados.products p where $1 = 'produto' and p.id::text = $2 and p.ativo and p.link_afiliado is not null),
 dest as (select case $1 when 'grupo' then (select invite_link from grupo) when 'tiktok' then (select tiktok from cfg)
-  when 'produto' then (select link_afiliado from prod) end as d),
+  when 'produto' then (select link_afiliado from prod)
+  -- landing page do grupo (ex.: /ig/l/achadinhos): a landing repassa utm_campaign=instagram ao botão Entrar (workflow 25)
+  when 'landing' then (select base from cfg) || '/' || lower($2) || '?utm_source=instagram&utm_campaign=instagram' end as d),
 ins as (insert into instagram.cliques (visita, tipo, alvo, grupo_codigo, origem, destino, sem_vaga)
-  select nullif($3,''), $1, nullif($2,''), (select codigo from grupo), nullif($4,''), (select d from dest), ($1 = 'grupo' and not exists (select 1 from grupo))
-  where $1 in ('visita', 'grupo', 'tiktok', 'produto') returning 1)
+  select nullif($3,''), case when $1 = 'landing' then 'outro' else $1 end, case when $1 = 'landing' then 'landing ' || lower($2) else nullif($2,'') end,
+    (select codigo from grupo), nullif($4,''), (select d from dest), ($1 = 'grupo' and not exists (select 1 from grupo))
+  where $1 in ('visita', 'grupo', 'tiktok', 'produto') or ($1 = 'landing' and $2 <> '') returning 1)
 select $1 as tipo, (select d from dest) as destino, (select marketplace from prod) as loja, (select tag_amz from cfg) as tag_amz,
   (select ml_word from cfg) as ml_word, (select count(*) from ins) as gravou,
   case when $1 = 'api' then (select coalesce(json_agg(json_build_object('id', c.id, 'nome', c.nome) order by array_position(cfg.cats, c.id)), '[]')

@@ -49,7 +49,7 @@ footer a{color:inherit}
 
   <h2>Grupos de ofertas no WhatsApp</h2>
   <div class="lista" id="grupos">
-    <a class="botao principal" data-link="/ig/g/C01" href="/ig/g/C01"><span class="ic">🛍️</span><span>Achadinhos e cupons do dia<small>Grupo geral, só admins postam</small></span><span class="seta">›</span></a>
+    <a class="botao principal" data-link="/ig/l/achadinhos" href="/ig/l/achadinhos"><span class="ic">🛍️</span><span>Achadinhos e cupons do dia<small>Grupo geral, só admins postam</small></span><span class="seta">›</span></a>
   </div>
 
   <h2>Nossos vídeos</h2>
@@ -58,7 +58,6 @@ footer a{color:inherit}
   </div>
 
   <footer>
-    Alguns links são de afiliado: se você comprar por eles, a gente pode ganhar uma comissão, sem custo extra para você.<br>
     Os grupos têm mensagens temporárias de 7 dias.
   </footer>
 </main>
@@ -89,7 +88,9 @@ footer a{color:inherit}
     var cats = (d && d.categorias) || [];
     if (!cats.length) return;
     document.getElementById('grupos').innerHTML = cats.map(function (c, i) {
-      return '<a class="botao' + (i === 0 ? ' principal' : '') + '" data-link="/ig/g/' + esc(c.id) + '" href="/ig/g/' + esc(c.id) + '"><span class="ic">' + (ICONES[c.id] || '🛍️') +
+      // Achadinhos (C01) abre a landing page do grupo; as outras categorias vão direto para o grupo com vaga
+      var link = c.id === 'C01' ? '/ig/l/achadinhos' : '/ig/g/' + esc(c.id);
+      return '<a class="botao' + (i === 0 ? ' principal' : '') + '" data-link="' + link + '" href="' + link + '"><span class="ic">' + (ICONES[c.id] || '🛍️') +
         '</span><span>' + esc(c.nome) + '<small>' + (c.id === 'C01' ? 'Grupo geral, só admins postam' : 'Só ofertas dessa categoria') + '</small></span><span class="seta">›</span></a>';
     }).join('');
     marcarLinks();
